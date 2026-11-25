@@ -1133,6 +1133,16 @@ export default function AdminModal({
                             <FileSpreadsheet className="w-4 h-4" />
                             <span>Ekspor Excel</span>
                           </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setVoterSubTab('reset')}
+                            className="px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-bold text-xs flex items-center space-x-1.5 transition-all shadow-sm"
+                            title="Reset Suara untuk Voting Ulang"
+                          >
+                            <RotateCcw className="w-4 h-4 text-rose-400" />
+                            <span>Reset Suara</span>
+                          </button>
                         </div>
                       </div>
 
