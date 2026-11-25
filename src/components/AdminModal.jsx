@@ -484,7 +484,7 @@ export default function AdminModal({
                   }`}
               >
                 <Users className="w-4 h-4" />
-                <span>Data Pemilih ({votes.length})</span>
+                <span>Data Pemilih & DPT ({students.length || settings?.totalDpt || 1789})</span>
               </button>
 
               <button
