@@ -391,6 +391,37 @@ app.post('/api/vote', (req, res) => {
     return res.status(400).json({ success: false, message: 'Kelas pemilih wajib diisi' });
   }
 
+  const trimmedName = voterName.trim();
+  const trimmedClass = voterClass.trim();
+  const normName = trimmedName.toLowerCase();
+  const normClass = trimmedClass.toLowerCase();
+
+  // 1. Validasi: Wajib terdaftar di DPT resmi (tidak bisa memilih jika tidak terdaftar)
+  const matchedStudent = (db.students || []).find(s =>
+    s.name.trim().toLowerCase() === normName &&
+    s.className.trim().toLowerCase() === normClass
+  );
+
+  if (!matchedStudent) {
+    return res.status(403).json({
+      success: false,
+      message: `Nama "${trimmedName}" (${trimmedClass}) tidak terdaftar dalam Daftar Pemilih Tetap (DPT) resmi SMKN 1 Magelang. Hanya siswa terdaftar yang dapat memilih.`
+    });
+  }
+
+  // 2. Validasi: Tiap pemilih HANYA BISA SEKALI MEMILIH
+  const alreadyVoted = (db.votes || []).some(v =>
+    v.voterName.trim().toLowerCase() === normName &&
+    v.voterClass.trim().toLowerCase() === normClass
+  );
+
+  if (alreadyVoted) {
+    return res.status(400).json({
+      success: false,
+      message: `Pemilih atas nama "${trimmedName}" (${trimmedClass}) sudah menggunakan hak suara sebelumnya dan tidak dapat memilih lagi!`
+    });
+  }
+
   const cid = parseInt(candidateId, 10);
   const candidate = db.candidates.find(c => c.id === cid);
   if (!candidate) {
@@ -400,8 +431,9 @@ app.post('/api/vote', (req, res) => {
   const newVote = {
     id: `SKN-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
     timestamp: new Date().toISOString(),
-    voterName: voterName.trim(),
-    voterClass: voterClass.trim(),
+    studentId: matchedStudent.id,
+    voterName: matchedStudent.name,
+    voterClass: matchedStudent.className,
     candidateId: candidate.id,
     candidateNumber: candidate.number,
     candidateName: candidate.name,
