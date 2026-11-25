@@ -866,18 +866,44 @@ export default function AdminModal({
                         <BarChart3 className="w-3.5 h-3.5" />
                         <span>Log Suara Masuk ({votes.length})</span>
                       </button>
-                    </div>
 
-                    {voterSubTab === 'dpt' && (
                       <button
                         type="button"
-                        onClick={handleOpenAddStudent}
-                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center space-x-1.5 transition-all shadow-sm"
+                        onClick={() => setVoterSubTab('reset')}
+                        className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                          voterSubTab === 'reset'
+                            ? 'bg-rose-500/25 text-rose-300 border border-rose-500/50 shadow-sm'
+                            : 'bg-slate-800/60 text-slate-400 hover:text-rose-300 border border-slate-700/60'
+                        }`}
                       >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        <span>+ Tambah Pemilih</span>
+                        <RotateCcw className="w-3.5 h-3.5 text-rose-400" />
+                        <span>Reset / Voting Ulang</span>
                       </button>
-                    )}
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                      {voterSubTab === 'dpt' && (
+                        <button
+                          type="button"
+                          onClick={handleOpenAddStudent}
+                          className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center space-x-1.5 transition-all shadow-sm"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" />
+                          <span>+ Tambah Pemilih</span>
+                        </button>
+                      )}
+                      {voterSubTab !== 'reset' && (
+                        <button
+                          type="button"
+                          onClick={() => setVoterSubTab('reset')}
+                          className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-bold text-xs flex items-center space-x-1.5 transition-all shadow-sm"
+                          title="Buka Menu Reset & Voting Ulang"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Menu Reset</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* SUBTAB 1: DAFTAR PEMILIH TETAP (DPT) */}
