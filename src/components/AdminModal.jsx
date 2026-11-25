@@ -323,6 +323,56 @@ export default function AdminModal({
     }
   };
 
+  // Handle Reset All Votes for Re-voting
+  const handleResetAllVotes = async (pin) => {
+    if (!pin) {
+      setResetError('PIN Admin wajib diisi!');
+      return;
+    }
+    setIsResetting(true);
+    setResetError('');
+    try {
+      const res = await fetch('/api/reset-votes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showFeedback('Seluruh data suara berhasil direset! Semua siswa dapat voting ulang.');
+        setResetPinInput('');
+        if (onRefreshData) onRefreshData();
+      } else {
+        setResetError(data.message || 'Gagal mereset data. Periksa PIN Admin.');
+      }
+    } catch (err) {
+      setResetError('Terjadi kesalahan koneksi ke server');
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
+  // Handle Reset Single Student Vote (re-vote per individual student)
+  const handleResetSingleStudentVote = async (student) => {
+    if (!window.confirm(`Reset hak suara untuk "${student.name}" (${student.className})?\n\nSuara siswa ini akan dihapus dari sistem sehingga siswa dapat melakukan voting ulang.`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/students/${student.id}/reset-vote`, {
+        method: 'POST'
+      });
+      const data = await res.json();
+      if (data.success) {
+        showFeedback(`Hak suara ${student.name} berhasil direset! Siswa dapat memilih kembali.`);
+        if (onRefreshData) onRefreshData();
+      } else {
+        alert(data.message || 'Gagal mereset suara siswa');
+      }
+    } catch (err) {
+      alert('Terjadi kesalahan koneksi ke server');
+    }
+  };
+
   // Build set of voted voter keys for quick lookup
   const votedKeySet = new Set(
     votes.map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`)
