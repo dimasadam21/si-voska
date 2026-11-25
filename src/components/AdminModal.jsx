@@ -1027,6 +1027,16 @@ export default function AdminModal({
                                       </td>
                                       <td className="py-2.5 px-3 text-center">
                                         <div className="flex items-center justify-center space-x-1">
+                                          {hasVoted && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleResetSingleStudentVote(s)}
+                                              className="p-1 rounded-lg bg-rose-950/70 hover:bg-rose-500/30 text-rose-400 hover:text-rose-300 border border-rose-500/30 transition-colors"
+                                              title="Reset hak suara siswa ini (bisa voting ulang)"
+                                            >
+                                              <RotateCcw className="w-3.5 h-3.5" />
+                                            </button>
+                                          )}
                                           <button
                                             type="button"
                                             onClick={() => handleOpenEditStudent(s)}
