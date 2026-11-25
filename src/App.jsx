@@ -260,6 +260,7 @@ export default function App() {
             votingOpen={settings.votingOpen}
             settings={settings}
             students={students}
+            votes={votes}
           />
         )}
 
