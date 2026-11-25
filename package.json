@@ -9,7 +9,8 @@
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "auto-push": "node scripts/auto-git-push.js"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",
