@@ -4,7 +4,7 @@ import {
   Settings as SettingsIcon, Download, RefreshCw, AlertTriangle,
   CheckCircle, PlusCircle, Trash2, Edit3, Shield, UserX, Award,
   Plus, Upload, Image as ImageIcon, Clock, Search, UserPlus,
-  ChevronLeft, ChevronRight, UserCheck
+  ChevronLeft, ChevronRight, UserCheck, RotateCcw
 } from 'lucide-react';
 import { exportVotesToExcel, exportReportToWord, formatIndonesianDate } from '../utils/exportUtils';
 
