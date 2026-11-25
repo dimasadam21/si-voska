@@ -88,7 +88,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
 
   return (
     <div className="relative h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] flex flex-col justify-between px-3 sm:px-6 lg:px-8 py-2 lg:py-3 overflow-hidden">
-      
+
       {/* Background Ambient Glows */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-sky-500/10 rounded-full blur-[100px] pointer-events-none"></div>
       <div className="absolute top-1/3 left-1/4 w-[300px] h-[300px] bg-amber-500/10 rounded-full blur-[90px] pointer-events-none"></div>
@@ -96,21 +96,21 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
 
       {/* Main 3-Column Balanced Stage */}
       <div className="w-full max-w-7xl mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center">
-        
+
         {/* ================= MASKOT KIRI (Robot Biru SKANISA) ================= */}
         <div className="hidden lg:flex lg:col-span-3 flex-col items-center justify-center animate-float-slow">
           <div className="relative group w-full max-w-[260px]">
             <div className="absolute -inset-1.5 bg-gradient-to-r from-sky-500 to-cyan-400 rounded-3xl blur-md opacity-30 group-hover:opacity-50 transition duration-500"></div>
-            
+
             <div className="relative bg-gradient-to-b from-slate-900/95 to-slate-950/95 p-3 rounded-3xl border border-sky-500/30 shadow-2xl flex flex-col items-center">
               <div className="w-full h-48 sm:h-56 lg:h-[46vh] max-h-[360px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-sky-950/40 to-transparent">
-                <img 
-                  src="/assets/images/mascot-left.png" 
-                  alt="Maskot Si Voska SKANISA (Biru)" 
+                <img
+                  src="/assets/images/mascot-left.png"
+                  alt="Maskot Si Voska SKANISA (Biru)"
                   className="h-full w-auto object-contain drop-shadow-[0_12px_18px_rgba(2,132,199,0.4)] transition-transform duration-500 group-hover:scale-105"
                 />
               </div>
-              
+
               <div className="mt-2.5 w-full bg-sky-950/80 border border-sky-400/30 rounded-xl px-2.5 py-1.5 text-center shadow-md">
                 <p className="text-[11px] font-bold text-sky-200">
                   "Halo Warga SKANISA! 👋"
@@ -125,7 +125,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
 
         {/* ================= CENTER COLUMN: WELCOME & INPUT BOX & TOMBOL PILIH ================= */}
         <div className="lg:col-span-6 flex flex-col items-center text-center px-1 sm:px-2">
-          
+
           {/* Top Academic Badge */}
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500/10 via-amber-400/15 to-amber-500/10 border border-amber-500/30 text-amber-300 text-[10px] sm:text-xs font-semibold tracking-wider uppercase mb-1.5 shadow-sm">
             <Award className="w-3.5 h-3.5 text-amber-400" />
@@ -161,9 +161,9 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
           {/* ================= INPUT FORM CARD ================= */}
           <div className="w-full max-w-lg relative">
             <div className="absolute -inset-1 bg-gradient-to-r from-amber-500/30 via-sky-500/30 to-amber-500/30 rounded-3xl blur-md opacity-70"></div>
-            
+
             <div className="relative glass-panel rounded-3xl p-4 sm:p-5 border border-amber-500/30 shadow-card-lux text-left">
-              
+
               {errorMsg && (
                 <div className="mb-3 p-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px] text-center font-medium">
                   {errorMsg}
@@ -171,13 +171,13 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
               )}
 
               <form onSubmit={handleSubmit} className="space-y-3">
-                
+
                 {/* Single Input: Nama Pemilih */}
                 <div className="relative" ref={dropdownRef}>
                   <label className="block text-[11px] font-bold text-slate-200 mb-1 ml-1">
                     Nama Lengkap Pemilih <span className="text-amber-400">*</span>
                   </label>
-                  
+
                   <div className="relative rounded-2xl shadow-inner">
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                       <Search className="h-4 w-4 text-amber-400" />
@@ -306,7 +306,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
         <div className="hidden lg:flex lg:col-span-3 flex-col items-center justify-center animate-float-reverse">
           <div className="relative group w-full max-w-[260px]">
             <div className="absolute -inset-1.5 bg-gradient-to-r from-amber-500 to-orange-400 rounded-3xl blur-md opacity-30 group-hover:opacity-50 transition duration-500"></div>
-            
+
             <div className="relative bg-gradient-to-b from-slate-900/95 to-slate-950/95 p-3 rounded-3xl border border-amber-500/30 shadow-2xl flex flex-col items-center">
               <div className="w-full h-48 sm:h-56 lg:h-[46vh] max-h-[360px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-amber-950/40 to-transparent">
                 <img 
@@ -315,7 +315,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
                   className="h-full w-auto object-contain drop-shadow-[0_12px_18px_rgba(245,158,11,0.4)] transition-transform duration-500 group-hover:scale-105"
                 />
               </div>
-              
+
               <div className="mt-2.5 w-full bg-amber-950/80 border border-amber-400/30 rounded-xl px-2.5 py-1.5 text-center shadow-md">
                 <p className="text-[11px] font-bold text-amber-200">
                   "Ayo Memilih! ✨"
