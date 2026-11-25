@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { User, CheckCircle2, ArrowRight, ShieldCheck, Award, Search, Sparkles, AlertTriangle, XCircle } from 'lucide-react';
+import { User, CheckCircle2, ArrowRight, ShieldCheck, Award, Search, Sparkles, AlertTriangle, XCircle, Play, Video } from 'lucide-react';
+import TutorialVideoModal from './TutorialVideoModal';
 
 export default function WelcomeScreen({ onStartVoting, votingOpen, settings, students = [], votes = [] }) {
   const [voterName, setVoterName] = useState('');
@@ -7,6 +8,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
   const [suggestions, setSuggestions] = useState([]);
   const [showDropdown, setShowDropdown] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isTutorialOpen, setIsTutorialOpen] = useState(false);
 
   const dropdownRef = useRef(null);
   const inputRef = useRef(null);
