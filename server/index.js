@@ -38,12 +38,22 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 // Database File Persistence
+const IS_VERCEL = !!process.env.VERCEL;
+const VERCEL_TMP_FILE = '/tmp/data.json';
 const DATA_FILE = path.join(__dirname, 'data.json');
+
+function getActiveDbPath() {
+  if (IS_VERCEL && fs.existsSync(VERCEL_TMP_FILE)) {
+    return VERCEL_TMP_FILE;
+  }
+  return DATA_FILE;
+}
 
 function loadData() {
   try {
-    if (fs.existsSync(DATA_FILE)) {
-      const content = fs.readFileSync(DATA_FILE, 'utf-8');
+    const activeFile = getActiveDbPath();
+    if (fs.existsSync(activeFile)) {
+      const content = fs.readFileSync(activeFile, 'utf-8');
       const parsed = JSON.parse(content);
       // Ensure default candidate photos are svg if they were png
       if (parsed.candidates) {
@@ -61,16 +71,17 @@ function loadData() {
       };
     }
   } catch (err) {
-    console.error('Error reading data.json, using defaults:', err);
+    console.error('Error reading data file, using defaults:', err);
   }
   return JSON.parse(JSON.stringify(defaultData));
 }
 
 function saveData(data) {
   try {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
+    const targetFile = IS_VERCEL ? VERCEL_TMP_FILE : DATA_FILE;
+    fs.writeFileSync(targetFile, JSON.stringify(data, null, 2), 'utf-8');
   } catch (err) {
-    console.error('Error saving data.json:', err);
+    console.error('Error saving data file:', err);
   }
 }
 
