@@ -232,7 +232,121 @@ export default function AdminModal({
     }
   };
 
-  // Filtered voters
+  // Student CRUD Handlers
+  const handleOpenAddStudent = () => {
+    setEditingStudent(null);
+    setStudentForm({ name: '', className: 'X TKP', nis: '' });
+    setStudentErrorMsg('');
+    setIsStudentModalOpen(true);
+  };
+
+  const handleOpenEditStudent = (student) => {
+    setEditingStudent(student);
+    setStudentForm({
+      name: student.name,
+      className: student.className,
+      nis: student.nis || ''
+    });
+    setStudentErrorMsg('');
+    setIsStudentModalOpen(true);
+  };
+
+  const handleSaveStudent = async (e) => {
+    e.preventDefault();
+    if (!studentForm.name.trim() || !studentForm.className.trim()) {
+      setStudentErrorMsg('Nama lengkap dan kelas pemilih wajib diisi!');
+      return;
+    }
+
+    setIsSavingStudent(true);
+    setStudentErrorMsg('');
+    try {
+      let res;
+      if (editingStudent) {
+        res = await fetch(`/api/students/${editingStudent.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(studentForm)
+        });
+      } else {
+        res = await fetch('/api/students', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(studentForm)
+        });
+      }
+      const data = await res.json();
+      if (data.success) {
+        setIsStudentModalOpen(false);
+        showFeedback(editingStudent ? 'Data pemilih berhasil diperbarui!' : 'Pemilih baru berhasil ditambahkan ke DPT!');
+        if (onRefreshData) onRefreshData();
+      } else {
+        setStudentErrorMsg(data.message || 'Gagal menyimpan data pemilih');
+      }
+    } catch (err) {
+      setStudentErrorMsg('Terjadi kesalahan koneksi ke server');
+    } finally {
+      setIsSavingStudent(false);
+    }
+  };
+
+  const handleDeleteStudent = async (student) => {
+    if (!window.confirm(`Yakin ingin menghapus ${student.name} (${student.className}) dari DPT?`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/students/${student.id}`, {
+        method: 'DELETE'
+      });
+      const data = await res.json();
+      if (data.success) {
+        showFeedback(`Pemilih ${student.name} berhasil dihapus dari DPT`);
+        if (onRefreshData) onRefreshData();
+      } else {
+        alert(data.message || 'Gagal menghapus pemilih');
+      }
+    } catch (err) {
+      alert('Terjadi kesalahan koneksi ke server');
+    }
+  };
+
+  // Build set of voted voter keys for quick lookup
+  const votedKeySet = new Set(
+    votes.map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`)
+  );
+
+  // Filtered DPT students
+  const filteredStudents = (students || []).filter((s) => {
+    const q = studentSearch.toLowerCase().trim();
+    const matchSearch = !q ||
+      s.name.toLowerCase().includes(q) ||
+      s.className.toLowerCase().includes(q) ||
+      (s.nis && String(s.nis).includes(q));
+
+    let matchClass = true;
+    if (studentClassFilter !== 'ALL') {
+      if (studentClassFilter === 'GRADE_X') matchClass = s.className.startsWith('X ');
+      else if (studentClassFilter === 'GRADE_XI') matchClass = s.className.startsWith('XI ');
+      else if (studentClassFilter === 'GRADE_XII') matchClass = s.className.startsWith('XII ');
+      else matchClass = s.className.toLowerCase() === studentClassFilter.toLowerCase();
+    }
+
+    const hasVoted = s.hasVoted ?? votedKeySet.has(`${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`);
+    let matchStatus = true;
+    if (studentStatusFilter === 'VOTED') matchStatus = hasVoted;
+    else if (studentStatusFilter === 'NOT_VOTED') matchStatus = !hasVoted;
+
+    return matchSearch && matchClass && matchStatus;
+  });
+
+  const totalStudentPages = Math.ceil(filteredStudents.length / studentsPerPage) || 1;
+  const currentStudentPage = Math.min(Math.max(1, studentPage), totalStudentPages);
+  const displayedStudents = filteredStudents.slice((currentStudentPage - 1) * studentsPerPage, currentStudentPage * studentsPerPage);
+  const totalDptCount = students.length || settings?.totalDpt || 1789;
+  const totalVotedCount = votes.length;
+  const totalUnvotedCount = Math.max(0, totalDptCount - totalVotedCount);
+
+  // Filtered voters (log suara)
   const filteredVotes = votes.filter((v) => {
     const matchSearch =
       v.voterName.toLowerCase().includes(searchTerm.toLowerCase()) ||
