@@ -61,6 +61,11 @@ export default function AdminModal({
   const [isSavingStudent, setIsSavingStudent] = useState(false);
   const [studentErrorMsg, setStudentErrorMsg] = useState('');
 
+  // Reset Votes & Re-voting state
+  const [resetPinInput, setResetPinInput] = useState('');
+  const [resetError, setResetError] = useState('');
+  const [isResetting, setIsResetting] = useState(false);
+
   // Search & filter state for votes list
   const [searchTerm, setSearchTerm] = useState('');
   const [classFilter, setClassFilter] = useState('ALL');
