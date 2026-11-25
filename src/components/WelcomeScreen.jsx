@@ -250,11 +250,10 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
                             className="px-3.5 py-2.5 hover:bg-slate-800/80 cursor-pointer flex items-center justify-between transition-colors group"
                           >
                             <div className="flex items-center space-x-2.5">
-                              <div className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors ${
-                                voted
-                                  ? 'bg-rose-950 border-rose-500/40 text-rose-400'
-                                  : 'bg-sky-950 border-sky-500/30 text-sky-400 group-hover:border-amber-400'
-                              }`}>
+                              <div className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors ${voted
+                                ? 'bg-rose-950 border-rose-500/40 text-rose-400'
+                                : 'bg-sky-950 border-sky-500/30 text-sky-400 group-hover:border-amber-400'
+                                }`}>
                                 <User className="w-3.5 h-3.5" />
                               </div>
                               <div>
@@ -344,26 +343,24 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
                   <button
                     type="submit"
                     disabled={!currentStudent || isCurrentStudentVoted}
-                    className={`w-full relative group overflow-hidden rounded-2xl p-0.5 font-bold transition-all duration-300 ${
-                      !currentStudent || isCurrentStudentVoted
-                        ? 'opacity-60 cursor-not-allowed'
-                        : 'shadow-glow-gold hover:shadow-glow-blue'
-                    }`}
+                    className={`w-full relative group overflow-hidden rounded-2xl p-0.5 font-bold transition-all duration-300 ${!currentStudent || isCurrentStudentVoted
+                      ? 'opacity-60 cursor-not-allowed'
+                      : 'shadow-glow-gold hover:shadow-glow-blue'
+                      }`}
                   >
-                    <div className={`absolute inset-0 rounded-2xl transition-all ${
-                      isCurrentStudentVoted
-                        ? 'bg-rose-900/50'
-                        : !currentStudent
+                    <div className={`absolute inset-0 rounded-2xl transition-all ${isCurrentStudentVoted
+                      ? 'bg-rose-900/50'
+                      : !currentStudent
                         ? 'bg-slate-700/50'
                         : 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-600 group-hover:from-amber-400 group-hover:to-sky-500'
-                    }`}></div>
+                      }`}></div>
                     <div className="relative px-5 py-3 sm:py-3.5 bg-gradient-to-r from-[#0b192c] to-[#0f2744] group-hover:bg-opacity-80 rounded-2xl flex items-center justify-center space-x-2.5 transition-colors">
                       <span className="text-xs sm:text-sm font-extrabold text-white tracking-wider uppercase">
                         {isCurrentStudentVoted
                           ? 'SUDAH MEMILIH (HAK SUARA TELAH DIGUNAKAN)'
                           : !currentStudent
-                          ? 'PILIH NAMA DARI DPT RESMI'
-                          : 'PILIH (MASUK KE BILIK SUARA)'}
+                            ? 'PILIH NAMA DARI DPT RESMI'
+                            : 'PILIH (MASUK KE BILIK SUARA)'}
                       </span>
                       {(!currentStudent || isCurrentStudentVoted) ? null : (
                         <ArrowRight className="w-4 h-4 text-amber-400 group-hover:translate-x-1.5 transition-transform duration-300" />
