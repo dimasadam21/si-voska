@@ -1542,6 +1542,104 @@ export default function AdminModal({
         </div>
       )}
 
+      {/* ================= MODAL TAMBAH / EDIT PEMILIH DPT ================= */}
+      {isStudentModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in">
+          <div className="relative w-full max-w-md glass-panel rounded-3xl border border-amber-500/40 shadow-2xl p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center">
+                  <Users className="w-4 h-4 text-amber-400" />
+                </div>
+                <h4 className="font-bold text-white text-base">
+                  {editingStudent ? 'Edit Data Pemilih DPT' : 'Tambah Pemilih Baru ke DPT'}
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsStudentModalOpen(false)}
+                className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveStudent} className="space-y-4 mt-4 text-xs">
+              {studentErrorMsg && (
+                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 flex items-center space-x-2">
+                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                  <span>{studentErrorMsg}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">
+                  Nama Lengkap Siswa <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: AHMAD FAUZAN"
+                  value={studentForm.name}
+                  onChange={(e) => setStudentForm({ ...studentForm, name: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">
+                  Kelas <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  list="classList"
+                  placeholder="Contoh: X TKP atau pilih dari daftar"
+                  value={studentForm.className}
+                  onChange={(e) => setStudentForm({ ...studentForm, className: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                />
+                <datalist id="classList">
+                  {ALL_CLASS_OPTIONS.map(c => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">
+                  NIS (Nomor Induk Siswa) <span className="text-slate-500 font-normal">(Opsional)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="Contoh: 2626122"
+                  value={studentForm.nis}
+                  onChange={(e) => setStudentForm({ ...studentForm, nis: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+                />
+              </div>
+
+              <div className="flex items-center space-x-3 pt-3 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsStudentModalOpen(false)}
+                  className="w-1/2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-all"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingStudent}
+                  className="w-1/2 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-50 text-slate-950 text-xs font-extrabold uppercase tracking-wider transition-all shadow-glow-gold"
+                >
+                  {isSavingStudent ? 'Menyimpan...' : (editingStudent ? 'Simpan Perubahan' : 'Tambahkan ke DPT')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
