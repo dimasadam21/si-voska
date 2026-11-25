@@ -292,6 +292,7 @@ export default function App() {
         candidates={candidates}
         stats={stats}
         votes={votes}
+        students={students}
         onUpdateSettings={handleUpdateSettings}
         onAddCandidate={handleAddCandidate}
         onUpdateCandidate={handleUpdateCandidate}
