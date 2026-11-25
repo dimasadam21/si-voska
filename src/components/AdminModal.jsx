@@ -3,7 +3,8 @@ import {
   X, Lock, KeyRound, BarChart3, Users, FileSpreadsheet, FileText,
   Settings as SettingsIcon, Download, RefreshCw, AlertTriangle,
   CheckCircle, PlusCircle, Trash2, Edit3, Shield, UserX, Award,
-  Plus, Upload, Image as ImageIcon, Clock
+  Plus, Upload, Image as ImageIcon, Clock, Search, UserPlus,
+  ChevronLeft, ChevronRight, UserCheck
 } from 'lucide-react';
 import { exportVotesToExcel, exportReportToWord, formatIndonesianDate } from '../utils/exportUtils';
 
@@ -14,6 +15,7 @@ export default function AdminModal({
   candidates = [],
   stats,
   votes = [],
+  students = [],
   onUpdateSettings,
   onAddCandidate,
   onUpdateCandidate,
@@ -30,13 +32,28 @@ export default function AdminModal({
   // Settings form state
   const [quoteInput, setQuoteInput] = useState(settings?.quote || '');
   const [quoteDurationInput, setQuoteDurationInput] = useState(settings?.quoteDuration || 3);
-  const [dptInput, setDptInput] = useState(settings?.totalDpt || 1450);
+  const [dptInput, setDptInput] = useState(settings?.totalDpt || 1789);
   const [electionTitleInput, setElectionTitleInput] = useState(settings?.electionTitle || '');
   const [votingOpenInput, setVotingOpenInput] = useState(settings?.votingOpen ?? true);
   const [newPinInput, setNewPinInput] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState({ type: '', text: '' });
 
-  // Search & filter state for voter list
+  // Sub-tab for Voters tab: 'dpt' (Daftar Pemilih Tetap) or 'votes' (Log Suara Masuk)
+  const [voterSubTab, setVoterSubTab] = useState('dpt');
+  const [studentSearch, setStudentSearch] = useState('');
+  const [studentClassFilter, setStudentClassFilter] = useState('ALL');
+  const [studentStatusFilter, setStudentStatusFilter] = useState('ALL'); // 'ALL' | 'VOTED' | 'NOT_VOTED'
+  const [studentPage, setStudentPage] = useState(1);
+  const studentsPerPage = 50;
+
+  // Student Add/Edit Modal state
+  const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
+  const [editingStudent, setEditingStudent] = useState(null); // null = Add, object = Edit
+  const [studentForm, setStudentForm] = useState({ name: '', className: 'X TKP', nis: '' });
+  const [isSavingStudent, setIsSavingStudent] = useState(false);
+  const [studentErrorMsg, setStudentErrorMsg] = useState('');
+
+  // Search & filter state for votes list
   const [searchTerm, setSearchTerm] = useState('');
   const [classFilter, setClassFilter] = useState('ALL');
 
