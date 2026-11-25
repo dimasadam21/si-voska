@@ -463,6 +463,38 @@ app.post('/api/reset-votes', (req, res) => {
   res.json({ success: true, message: 'Seluruh data suara berhasil direset' });
 });
 
+// POST Reset Vote for Single Student (Allow individual student to vote again)
+app.post('/api/students/:id/reset-vote', (req, res) => {
+  const { id } = req.params;
+  const student = (db.students || []).find(s => String(s.id) === String(id));
+  if (!student) {
+    return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
+  }
+
+  const initialCount = (db.votes || []).length;
+  const normName = student.name.trim().toLowerCase();
+  const normClass = student.className.trim().toLowerCase();
+
+  db.votes = (db.votes || []).filter(v =>
+    !(
+      (v.studentId && String(v.studentId) === String(id)) ||
+      (v.voterName.trim().toLowerCase() === normName &&
+       v.voterClass.trim().toLowerCase() === normClass)
+    )
+  );
+
+  saveData(db);
+  const deleted = initialCount - db.votes.length;
+
+  res.json({
+    success: true,
+    deletedCount: deleted,
+    message: deleted > 0
+      ? `Hak suara siswa "${student.name}" (${student.className}) berhasil direset. Siswa ini sekarang dapat memilih kembali.`
+      : `Siswa "${student.name}" belum tercatat memilih.`
+  });
+});
+
 // POST Add Sample Data (for demonstration / testing)
 app.post('/api/seed-sample-votes', (req, res) => {
   const sampleClasses = [
