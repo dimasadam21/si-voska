@@ -578,20 +578,24 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-const server = app.listen(PORT, () => {
-  console.log(`>>> Si Voska Server running on http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  const server = app.listen(PORT, () => {
+    console.log(`>>> Si Voska Server running on http://localhost:${PORT}`);
+  });
 
-// Also attempt listening on port 80 for direct domain access (e.g. http://sivoska.local)
-if (PORT !== 80) {
-  try {
-    const server80 = app.listen(80, () => {
-      console.log(`>>> Si Voska direct domain access enabled on port 80 (http://localhost)`);
-    });
-    server80.on('error', () => {
-      // Port 80 not available without admin or in use, standard port 5000 is active
-    });
-  } catch (err) {
-    // Ignore port 80 error
+  // Also attempt listening on port 80 for direct domain access (e.g. http://sivoska.local)
+  if (PORT !== 80) {
+    try {
+      const server80 = app.listen(80, () => {
+        console.log(`>>> Si Voska direct domain access enabled on port 80 (http://localhost)`);
+      });
+      server80.on('error', () => {
+        // Port 80 not available without admin or in use, standard port 5000 is active
+      });
+    } catch (err) {
+      // Ignore port 80 error
+    }
   }
 }
+
+export default app;
