@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg04" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4c1d95" />
+      <stop offset="60%" stop-color="#1e1b4b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="badge04" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c084fc" />
+      <stop offset="100%" stop-color="#7e22ce" />
+    </linearGradient>
+  </defs>
+  <rect width="400" height="480" fill="url(#bg04)" rx="20"/>
+  <circle cx="200" cy="180" r="140" fill="#a855f7" opacity="0.15" filter="blur(25px)"/>
+  
+  <!-- Candidate 4: Female Student with neat Ponytail & Blazer -->
+  <path d="M85 480 L105 340 C115 290 285 290 295 340 L315 480 Z" fill="#1e293b" />
+  <polygon points="180,310 220,310 208,390 192,390" fill="#ffffff" />
+  <!-- Dark Purple Tie -->
+  <polygon points="194,320 206,320 202,410 198,410" fill="#7e22ce" />
+  
+  <path d="M135 340 L180 420 L160 480 L95 480 Z" fill="#0f172a" />
+  <path d="M265 340 L220 420 L240 480 L305 480 Z" fill="#0f172a" />
+  <circle cx="145" cy="370" r="8" fill="url(#badge04)" stroke="#ffffff" stroke-width="1.5" />
+  
+  <rect x="180" y="240" width="40" height="60" rx="6" fill="#fde68a" />
+  <!-- Ponytail in back -->
+  <ellipse cx="260" cy="220" rx="20" ry="45" fill="#18181b" transform="rotate(20 260 220)"/>
+  
+  <ellipse cx="200" cy="195" rx="52" ry="62" fill="#fde68a" />
+  
+  <!-- Sleek Hair with side fringe -->
+  <path d="M145 190 C140 120 170 115 200 115 C240 115 255 125 255 190 C245 150 230 135 200 135 C170 135 155 150 145 190 Z" fill="#18181b" />
+  <path d="M150 170 Q180 140 220 160" stroke="#18181b" stroke-width="6" fill="none" stroke-linecap="round"/>
+  
+  <!-- Eyes -->
+  <ellipse cx="180" cy="190" rx="5" ry="6" fill="#0f172a" />
+  <ellipse cx="220" cy="190" rx="5" ry="6" fill="#0f172a" />
+  <circle cx="182" cy="188" r="2" fill="#ffffff" />
+  <circle cx="222" cy="188" r="2" fill="#ffffff" />
+  <path d="M174 185 Q180 180 187 183" stroke="#0f172a" stroke-width="2" fill="none"/>
+  <path d="M213 183 Q220 180 226 185" stroke="#0f172a" stroke-width="2" fill="none"/>
+  
+  <!-- Eyebrows -->
+  <path d="M170 175 Q180 171 190 175" stroke="#18181b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M210 175 Q220 171 230 175" stroke="#18181b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  
+  <!-- Cheeks Blush -->
+  <ellipse cx="168" cy="204" rx="7" ry="4" fill="#ec4899" opacity="0.25"/>
+  <ellipse cx="232" cy="204" rx="7" ry="4" fill="#ec4899" opacity="0.25"/>
+  
+  <!-- Bright Smile -->
+  <path d="M188 224 Q200 234 212 224" stroke="#9d174d" stroke-width="3" fill="none" stroke-linecap="round"/>
+  
+  <!-- Number Badge -->
+  <g transform="translate(24, 24)">
+    <circle cx="36" cy="36" r="32" fill="url(#badge04)" stroke="#ffffff" stroke-width="3" filter="drop-shadow(0 4px 6px rgba(0,0,0,0.4))"/>
+    <text x="36" y="45" font-family="'Plus Jakarta Sans', sans-serif" font-size="26" font-weight="900" fill="#ffffff" text-anchor="middle">04</text>
+  </g>
+  <rect x="30" y="430" width="340" height="34" rx="17" fill="rgba(15, 23, 42, 0.85)" stroke="rgba(192, 132, 252, 0.4)" stroke-width="1.5"/>
+  <text x="200" y="452" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="700" fill="#f8fafc" text-anchor="middle" letter-spacing="1">CALON KETUA OSIS NO. 04</text>
+</svg>

@@ -1,0 +1,433 @@
+import express from 'express';
+import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import multer from 'multer';
+import { defaultData } from './defaultData.js';
+import { defaultStudents } from './studentsData.js';
+import { generateExcelBuffer, generateWordBuffer } from './reportGenerators.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const projectRoot = path.join(__dirname, '..');
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+app.use(cors());
+app.use(express.json());
+
+// Setup static file serving
+const uploadsDir = path.join(projectRoot, 'public', 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+app.use('/uploads', express.static(uploadsDir));
+app.use(express.static(path.join(projectRoot, 'public')));
+
+// Configure Multer for custom candidate photo uploads
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, uploadsDir),
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+    const ext = path.extname(file.originalname);
+    cb(null, 'candidate-' + uniqueSuffix + ext);
+  }
+});
+const upload = multer({ storage });
+
+// Database File Persistence
+const DATA_FILE = path.join(__dirname, 'data.json');
+
+function loadData() {
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      const content = fs.readFileSync(DATA_FILE, 'utf-8');
+      const parsed = JSON.parse(content);
+      // Ensure default candidate photos are svg if they were png
+      if (parsed.candidates) {
+        parsed.candidates.forEach((c, idx) => {
+          if (!c.photo || c.photo.includes('.png')) {
+            c.photo = `/assets/images/candidate-${idx + 1}.svg`;
+          }
+        });
+      }
+      return {
+        settings: { ...defaultData.settings, ...(parsed.settings || {}) },
+        candidates: parsed.candidates || defaultData.candidates,
+        students: parsed.students || defaultStudents,
+        votes: parsed.votes || []
+      };
+    }
+  } catch (err) {
+    console.error('Error reading data.json, using defaults:', err);
+  }
+  return JSON.parse(JSON.stringify(defaultData));
+}
+
+function saveData(data) {
+  try {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving data.json:', err);
+  }
+}
+
+// In-memory reference synced with disk
+let db = loadData();
+if (!db.students || db.students.length === 0) {
+  db.students = defaultStudents;
+}
+
+// Ensure candidate photos point to valid existing SVG if fresh
+db.candidates.forEach((c, idx) => {
+  if (c.photo.includes('.png')) {
+    c.photo = `/assets/images/candidate-${idx + 1}.svg`;
+  }
+});
+saveData(db);
+
+// ================= API ROUTES =================
+
+// GET Settings
+app.get('/api/settings', (req, res) => {
+  const { adminPin, ...safeSettings } = db.settings;
+  res.json({ success: true, settings: safeSettings });
+});
+
+// GET Master Student List (DPT) for Autocomplete
+app.get('/api/students', (req, res) => {
+  const q = req.query.q ? req.query.q.toLowerCase() : '';
+  let list = db.students || defaultStudents;
+  if (q) {
+    list = list.filter(s => s.name.toLowerCase().includes(q) || s.className.toLowerCase().includes(q));
+  }
+  res.json({ success: true, count: list.length, students: list });
+});
+
+// POST Add or Import Students (DPT)
+app.post('/api/students', (req, res) => {
+  const { name, className, nis } = req.body;
+  if (!name || !className) {
+    return res.status(400).json({ success: false, message: 'Nama dan kelas wajib diisi' });
+  }
+  const newStudent = {
+    name: name.trim(),
+    className: className.trim(),
+    nis: nis ? nis.trim() : `${Date.now()}`.slice(-5)
+  };
+  db.students.push(newStudent);
+  saveData(db);
+  res.json({ success: true, student: newStudent, message: 'Siswa berhasil ditambahkan ke DPT' });
+});
+
+// POST Verify Admin PIN
+app.post('/api/admin/login', (req, res) => {
+  const { pin } = req.body;
+  if (pin === db.settings.adminPin) {
+    res.json({ success: true, token: 'authenticated-skanisa-admin' });
+  } else {
+    res.status(401).json({ success: false, message: 'PIN Admin tidak valid' });
+  }
+});
+
+// POST Update Settings (e.g. quote, totalDpt, etc.)
+app.post('/api/settings', (req, res) => {
+  const { quote, totalDpt, electionTitle, votingOpen, newPin, quoteDuration } = req.body;
+  if (quote !== undefined) db.settings.quote = quote;
+  if (quoteDuration !== undefined) db.settings.quoteDuration = Math.max(1, parseInt(quoteDuration, 10) || 3);
+  if (totalDpt !== undefined) db.settings.totalDpt = parseInt(totalDpt, 10) || db.settings.totalDpt;
+  if (electionTitle !== undefined) db.settings.electionTitle = electionTitle;
+  if (votingOpen !== undefined) db.settings.votingOpen = Boolean(votingOpen);
+  if (newPin && newPin.trim().length >= 4) db.settings.adminPin = newPin.trim();
+
+  saveData(db);
+  const { adminPin, ...safeSettings } = db.settings;
+  res.json({ success: true, settings: safeSettings, message: 'Pengaturan berhasil disimpan' });
+});
+
+// GET Candidates
+app.get('/api/candidates', (req, res) => {
+  res.json({ success: true, candidates: db.candidates });
+});
+
+// POST Create New Candidate (TAMBAH KANDIDAT)
+app.post('/api/candidates', (req, res) => {
+  const { name, className, motto, vision, mission, photo, color } = req.body;
+  if (!name || !name.trim()) {
+    return res.status(400).json({ success: false, message: 'Nama calon ketua OSIS wajib diisi' });
+  }
+
+  const nextId = db.candidates.length > 0 ? Math.max(...db.candidates.map(c => c.id)) + 1 : 1;
+  const nextNum = db.candidates.length + 1;
+  const formattedNum = String(nextNum).padStart(2, '0');
+
+  const defaultPhotos = [
+    '/assets/images/candidate-1.svg',
+    '/assets/images/candidate-2.svg',
+    '/assets/images/candidate-3.svg',
+    '/assets/images/candidate-4.svg'
+  ];
+
+  const newCandidate = {
+    id: nextId,
+    number: formattedNum,
+    name: name.trim(),
+    className: className ? className.trim() : 'XI SMKN 1 Magelang',
+    motto: motto ? motto.trim() : 'Maju Bersama SKANISA',
+    vision: vision ? vision.trim() : 'Mewujudkan OSIS SMKN 1 Magelang yang berprestasi dan berkarakter.',
+    mission: Array.isArray(mission) && mission.length > 0 ? mission : [
+      'Meningkatkan kegiatan kesiswaan yang positif dan kreatif.',
+      'Menjalin komunikasi yang harmonis antarsiswa dan sekolah.'
+    ],
+    photo: photo || defaultPhotos[(nextId - 1) % defaultPhotos.length],
+    color: color || '#f59e0b'
+  };
+
+  db.candidates.push(newCandidate);
+  saveData(db);
+  res.json({ success: true, candidate: newCandidate, message: 'Calon Ketua OSIS berhasil ditambahkan' });
+});
+
+// POST Update Candidate Details (EDIT KANDIDAT)
+app.post('/api/candidates/:id', (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const candidate = db.candidates.find(c => c.id === id);
+  if (!candidate) {
+    return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
+  }
+
+  const { name, className, motto, vision, mission, photo, color, number } = req.body;
+  if (name) candidate.name = name.trim();
+  if (number) candidate.number = String(number).padStart(2, '0');
+  if (className) candidate.className = className.trim();
+  if (motto !== undefined) candidate.motto = motto.trim();
+  if (vision !== undefined) candidate.vision = vision.trim();
+  if (Array.isArray(mission)) candidate.mission = mission;
+  if (photo) candidate.photo = photo;
+  if (color) candidate.color = color;
+
+  saveData(db);
+  res.json({ success: true, candidate, message: 'Data calon berhasil diperbarui' });
+});
+
+// DELETE Remove Candidate (HAPUS / KURANG KANDIDAT)
+app.delete('/api/candidates/:id', (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const index = db.candidates.findIndex(c => c.id === id);
+  if (index === -1) {
+    return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
+  }
+
+  if (db.candidates.length <= 1) {
+    return res.status(400).json({ success: false, message: 'Minimal harus ada 1 calon ketua OSIS' });
+  }
+
+  const deleted = db.candidates.splice(index, 1)[0];
+  
+  // Re-index candidate numbers (01, 02, 03, ...)
+  db.candidates.forEach((c, idx) => {
+    c.number = String(idx + 1).padStart(2, '0');
+  });
+
+  saveData(db);
+  res.json({ success: true, message: `Calon nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
+});
+
+// POST Upload Candidate Photo
+app.post('/api/upload-photo', upload.single('photo'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: 'Tidak ada file yang diunggah' });
+  }
+  const fileUrl = `/uploads/${req.file.filename}`;
+  res.json({ success: true, fileUrl });
+});
+
+// GET Live Stats
+app.get('/api/stats', (req, res) => {
+  const totalVotes = db.votes.length;
+  const totalDpt = db.settings.totalDpt || 1450;
+  const totalAbstain = Math.max(0, totalDpt - totalVotes);
+  const turnoutPercentage = totalDpt > 0 ? ((totalVotes / totalDpt) * 100).toFixed(1) : 0;
+
+  // Candidate tally
+  const candidateStats = db.candidates.map(candidate => {
+    const count = db.votes.filter(v => v.candidateId === candidate.id).length;
+    const percentage = totalVotes > 0 ? ((count / totalVotes) * 100).toFixed(1) : '0.0';
+    return {
+      id: candidate.id,
+      number: candidate.number,
+      name: candidate.name,
+      className: candidate.className,
+      photo: candidate.photo,
+      color: candidate.color,
+      count,
+      percentage: parseFloat(percentage)
+    };
+  });
+
+  res.json({
+    success: true,
+    totalDpt,
+    totalVotes,
+    totalAbstain,
+    turnoutPercentage: parseFloat(turnoutPercentage),
+    votingOpen: db.settings.votingOpen,
+    candidateStats,
+    lastVote: db.votes.length > 0 ? db.votes[db.votes.length - 1] : null
+  });
+});
+
+// GET All Votes (for Admin and Export)
+app.get('/api/votes', (req, res) => {
+  res.json({
+    success: true,
+    total: db.votes.length,
+    votes: db.votes
+  });
+});
+
+// POST Register a Vote
+app.post('/api/vote', (req, res) => {
+  if (!db.settings.votingOpen) {
+    return res.status(403).json({ success: false, message: 'Sesi pemilihan sedang ditutup oleh panitia' });
+  }
+
+  const { voterName, voterClass, candidateId } = req.body;
+  if (!voterName || !voterName.trim()) {
+    return res.status(400).json({ success: false, message: 'Nama pemilih wajib diisi' });
+  }
+  if (!voterClass || !voterClass.trim()) {
+    return res.status(400).json({ success: false, message: 'Kelas pemilih wajib diisi' });
+  }
+
+  const cid = parseInt(candidateId, 10);
+  const candidate = db.candidates.find(c => c.id === cid);
+  if (!candidate) {
+    return res.status(400).json({ success: false, message: 'Kandidat yang dipilih tidak valid' });
+  }
+
+  const newVote = {
+    id: `SKN-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+    timestamp: new Date().toISOString(),
+    voterName: voterName.trim(),
+    voterClass: voterClass.trim(),
+    candidateId: candidate.id,
+    candidateNumber: candidate.number,
+    candidateName: candidate.name,
+    candidateClass: candidate.className
+  };
+
+  db.votes.push(newVote);
+  saveData(db);
+
+  res.json({
+    success: true,
+    message: 'Suara Anda berhasil dicatat secara sah!',
+    quote: db.settings.quote,
+    voteId: newVote.id
+  });
+});
+
+// POST Reset Votes (Requires Admin PIN)
+app.post('/api/reset-votes', (req, res) => {
+  const { pin } = req.body;
+  if (pin !== db.settings.adminPin) {
+    return res.status(401).json({ success: false, message: 'PIN Admin salah, reset dibatalkan' });
+  }
+
+  db.votes = [];
+  saveData(db);
+  res.json({ success: true, message: 'Seluruh data suara berhasil direset' });
+});
+
+// POST Add Sample Data (for demonstration / testing)
+app.post('/api/seed-sample-votes', (req, res) => {
+  const sampleClasses = [
+    'X RPL 1', 'X RPL 2', 'XI RPL 1', 'XI RPL 2', 'XII RPL 1',
+    'X TKJ 1', 'X TKJ 2', 'XI TKJ 1', 'XI TKJ 2', 'XII TKJ 1',
+    'X TP 1', 'XI TP 1', 'XII TP 2', 'X DKV 1', 'XI DKV 1', 'XII DKV 2'
+  ];
+  const sampleNames = [
+    'Ahmad Fauzan', 'Bagas Dewantara', 'Citra Lestari', 'Daffa Pratama',
+    'Eka Putri Maharani', 'Fajar Sidik', 'Gita Ayu Wandira', 'Hafizh Nurrohim',
+    'Indah Permatasari', 'Joko Nugroho', 'Kartika Sari', 'Lukman Hakim',
+    'Mita Anggraini', 'Naufal Izzudin', 'Oki Setiawan', 'Putri Mayangsari'
+  ];
+
+  sampleNames.forEach((name, i) => {
+    const candidate = db.candidates[i % 4];
+    db.votes.push({
+      id: `SKN-SAMPLE-${Date.now()}-${i}`,
+      timestamp: new Date(Date.now() - (sampleNames.length - i) * 60000).toISOString(),
+      voterName: name,
+      voterClass: sampleClasses[i % sampleClasses.length],
+      candidateId: candidate.id,
+      candidateNumber: candidate.number,
+      candidateName: candidate.name,
+      candidateClass: candidate.className
+    });
+  });
+
+  saveData(db);
+  res.json({ success: true, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
+});
+
+// GET Export Excel
+app.get('/api/export/excel', (req, res) => {
+  try {
+    const buffer = generateExcelBuffer(db.votes, db);
+    const filename = `Laporan_Hasil_Pemilih_SiVoska_SMKN1Magelang_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  } catch (err) {
+    console.error('Error generating Excel:', err);
+    res.status(500).json({ success: false, message: 'Gagal membuat file Excel' });
+  }
+});
+
+// GET Export Word
+app.get('/api/export/word', async (req, res) => {
+  try {
+    const buffer = await generateWordBuffer(db.votes, db);
+    const filename = `Berita_Acara_Hasil_Pemilos_SMKN1Magelang_${new Date().toISOString().slice(0, 10)}.docx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  } catch (err) {
+    console.error('Error generating Word:', err);
+    res.status(500).json({ success: false, message: 'Gagal membuat file Word' });
+  }
+});
+
+// Serve production built frontend if dist exists
+const distDir = path.join(projectRoot, 'dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/assets')) {
+      return next();
+    }
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+const server = app.listen(PORT, () => {
+  console.log(`>>> Si Voska Server running on http://localhost:${PORT}`);
+});
+
+// Also attempt listening on port 80 for direct domain access (e.g. http://sivoska.local)
+if (PORT !== 80) {
+  try {
+    const server80 = app.listen(80, () => {
+      console.log(`>>> Si Voska direct domain access enabled on port 80 (http://localhost)`);
+    });
+    server80.on('error', () => {
+      // Port 80 not available without admin or in use, standard port 5000 is active
+    });
+  } catch (err) {
+    // Ignore port 80 error
+  }
+}

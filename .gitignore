@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Production build
+dist/
+dist-ssr/
+*.local
+
+# Binaries & Large Tools
+cloudflared.exe
+
+# Logs & temp files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+*.tmp
+*.zip
+temp_docx/
+test-*.png
+test-*.js
+test-*.docx
+laporan-uji.docx
+
+# Environment variables
+.env
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Editor directories
+.vscode/*
+!.vscode/extensions.json
+.idea
+.gemini
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

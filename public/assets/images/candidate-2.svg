@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg02" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#78350f" />
+      <stop offset="60%" stop-color="#1e1b4b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="skin02" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+    <linearGradient id="badge02" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+  </defs>
+  <rect width="400" height="480" fill="url(#bg02)" rx="20"/>
+  <circle cx="200" cy="180" r="140" fill="#f59e0b" opacity="0.15" filter="blur(25px)"/>
+  
+  <!-- Candidate 2: Female Student with neat Hijab & Formal Blazer -->
+  <!-- Shoulders & Blazer -->
+  <path d="M85 480 L105 340 C115 290 285 290 295 340 L315 480 Z" fill="#1e293b" />
+  <!-- White Inner Shirt -->
+  <polygon points="180,310 220,310 208,390 192,390" fill="#ffffff" />
+  <line x1="200" y1="315" x2="200" y2="390" stroke="#cbd5e1" stroke-width="2"/>
+  
+  <!-- Blazer Lapels -->
+  <path d="M135 340 L180 420 L160 480 L95 480 Z" fill="#0f172a" />
+  <path d="M265 340 L220 420 L240 480 L305 480 Z" fill="#0f172a" />
+  <circle cx="145" cy="370" r="8" fill="url(#badge02)" stroke="#ffffff" stroke-width="1.5" />
+  
+  <!-- Elegant Hijab (Navy / Blue SKANISA theme) -->
+  <path d="M135 220 C130 135 155 110 200 110 C245 110 270 135 265 220 C265 290 240 335 200 335 C160 335 135 290 135 220 Z" fill="#0369a1" />
+  <!-- Inner Hijab / Ciput -->
+  <ellipse cx="200" cy="170" rx="46" ry="52" fill="#0284c7" />
+  
+  <!-- Face Oval -->
+  <ellipse cx="200" cy="195" rx="42" ry="50" fill="#fde68a" />
+  <!-- Hijab drapery around chin -->
+  <path d="M158 190 C158 245 175 265 200 265 C225 265 242 245 242 190 C235 220 220 240 200 240 C180 240 165 220 158 190 Z" fill="#0369a1" />
+  
+  <!-- Eyes with gentle eyelashes -->
+  <ellipse cx="182" cy="190" rx="5" ry="6" fill="#0f172a" />
+  <ellipse cx="218" cy="190" rx="5" ry="6" fill="#0f172a" />
+  <circle cx="184" cy="188" r="2" fill="#ffffff" />
+  <circle cx="220" cy="188" r="2" fill="#ffffff" />
+  <path d="M176 186 Q182 181 189 184" stroke="#0f172a" stroke-width="2" fill="none"/>
+  <path d="M211 184 Q218 181 224 186" stroke="#0f172a" stroke-width="2" fill="none"/>
+  
+  <!-- Eyebrows -->
+  <path d="M172 176 Q182 172 191 176" stroke="#1e293b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M209 176 Q218 172 228 176" stroke="#1e293b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  
+  <!-- Cheeks Blush -->
+  <ellipse cx="170" cy="205" rx="7" ry="4" fill="#f43f5e" opacity="0.25"/>
+  <ellipse cx="230" cy="205" rx="7" ry="4" fill="#f43f5e" opacity="0.25"/>
+  
+  <!-- Gentle Inspiring Smile -->
+  <path d="M190 222 Q200 230 210 222" stroke="#be123c" stroke-width="3" fill="none" stroke-linecap="round"/>
+  
+  <!-- Number Badge -->
+  <g transform="translate(24, 24)">
+    <circle cx="36" cy="36" r="32" fill="url(#badge02)" stroke="#ffffff" stroke-width="3" filter="drop-shadow(0 4px 6px rgba(0,0,0,0.4))"/>
+    <text x="36" y="45" font-family="'Plus Jakarta Sans', sans-serif" font-size="26" font-weight="900" fill="#0f172a" text-anchor="middle">02</text>
+  </g>
+  <rect x="30" y="430" width="340" height="34" rx="17" fill="rgba(15, 23, 42, 0.85)" stroke="rgba(245, 158, 11, 0.4)" stroke-width="1.5"/>
+  <text x="200" y="452" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="700" fill="#f8fafc" text-anchor="middle" letter-spacing="1">CALON KETUA OSIS NO. 02</text>
+</svg>
