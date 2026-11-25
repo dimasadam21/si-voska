@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { User, CheckCircle2, ArrowRight, ShieldCheck, Award, Search, Sparkles } from 'lucide-react';
+import { User, CheckCircle2, ArrowRight, ShieldCheck, Award, Search, Sparkles, AlertTriangle, XCircle } from 'lucide-react';
 
-export default function WelcomeScreen({ onStartVoting, votingOpen, settings, students = [] }) {
+export default function WelcomeScreen({ onStartVoting, votingOpen, settings, students = [], votes = [] }) {
   const [voterName, setVoterName] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
@@ -10,6 +10,17 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
 
   const dropdownRef = useRef(null);
   const inputRef = useRef(null);
+
+  // Helper: Cek apakah siswa sudah memilih
+  const checkHasVoted = (student) => {
+    if (!student) return false;
+    const sName = student.name.trim().toLowerCase();
+    const sClass = student.className.trim().toLowerCase();
+    return (votes || []).some(v =>
+      v.voterName.trim().toLowerCase() === sName &&
+      v.voterClass.trim().toLowerCase() === sClass
+    );
+  };
 
   // Close dropdown when clicked outside
   useEffect(() => {
@@ -33,7 +44,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
       const matched = students.filter(s =>
         s.name.toLowerCase().includes(qLower) ||
         (s.nis && s.nis.toLowerCase().includes(qLower))
-      ).slice(0, 6); // top 6 suggestions to keep popup neat
+      ).slice(0, 8); // top 8 suggestions
 
       setSuggestions(matched);
       setShowDropdown(matched.length > 0);
@@ -60,6 +71,10 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
     setErrorMsg('');
   };
 
+  // Current detected student & status
+  const currentStudent = selectedStudent || students.find(s => s.name.trim().toLowerCase() === voterName.trim().toLowerCase());
+  const isCurrentStudentVoted = currentStudent ? checkHasVoted(currentStudent) : false;
+
   // Submit voting
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -68,21 +83,26 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
       return;
     }
     if (!voterName.trim()) {
-      setErrorMsg('Silakan ketik nama lengkap Anda terlebih dahulu.');
+      setErrorMsg('Silakan ketik atau pilih nama lengkap Anda terlebih dahulu.');
       return;
     }
 
-    let finalStudent = selectedStudent;
-    if (!finalStudent) {
-      finalStudent = students.find(s => s.name.toLowerCase() === voterName.trim().toLowerCase());
+    // 1. Validasi: Wajib terdaftar di DPT resmi
+    if (!currentStudent) {
+      setErrorMsg(`Nama "${voterName.trim()}" TIDAK TERDAFTAR dalam Daftar Pemilih Tetap (DPT) resmi SMKN 1 Magelang. Hanya siswa yang terdaftar di DPT yang dapat memilih.`);
+      return;
     }
 
-    const finalName = finalStudent ? finalStudent.name : voterName.trim();
-    const finalClass = finalStudent ? finalStudent.className : 'Siswa SMKN 1 Magelang';
+    // 2. Validasi: Hanya bisa sekali memilih
+    if (isCurrentStudentVoted) {
+      setErrorMsg(`Pemilih atas nama "${currentStudent.name}" (${currentStudent.className}) SUDAH MENGGUNAKAN HAK SUARA sebelumnya dan tidak dapat memilih lagi!`);
+      return;
+    }
 
     onStartVoting({
-      name: finalName,
-      className: finalClass
+      studentId: currentStudent.id,
+      name: currentStudent.name,
+      className: currentStudent.className
     });
   };
 
