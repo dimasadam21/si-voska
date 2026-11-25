@@ -780,95 +780,322 @@ export default function AdminModal({
                 </div>
               )}
 
-              {/* ================= TAB 3: DATA PEMILIH (NAMA & KELAS) ================= */}
+              {/* ================= TAB 3: DATA PEMILIH & DPT ================= */}
               {activeTab === 'voters' && (
                 <div className="space-y-4">
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                    <div className="w-full sm:w-72">
-                      <input
-                        type="text"
-                        placeholder="Cari nama pemilih, kelas, atau paslon..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-
-                    <div className="flex items-center space-x-2 w-full sm:w-auto">
-                      <span className="text-xs text-slate-400">Filter Jurusan:</span>
-                      <select
-                        value={classFilter}
-                        onChange={(e) => setClassFilter(e.target.value)}
-                        className="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                  {/* Sub-tab Navigation */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                    <div className="flex items-center space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => { setVoterSubTab('dpt'); setStudentPage(1); }}
+                        className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                          voterSubTab === 'dpt'
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                            : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
+                        }`}
                       >
-                        <option value="ALL">Semua Kelas</option>
-                        <option value="RPL">RPL (Rekayasa Perangkat Lunak)</option>
-                        <option value="TKJ">TKJ (Teknik Komputer Jaringan)</option>
-                        <option value="TP">TP (Teknik Pemesinan)</option>
-                        <option value="TKR">TKR (Teknik Kendaraan Ringan)</option>
-                        <option value="TEI">TEI (Teknik Elektronika Industri)</option>
-                        <option value="DKV">DKV (Desain Komunikasi Visual)</option>
-                      </select>
+                        <Users className="w-3.5 h-3.5" />
+                        <span>Daftar Pemilih Tetap (DPT) ({totalDptCount})</span>
+                      </button>
 
                       <button
-                        onClick={() => exportVotesToExcel(votes, stats, settings)}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center space-x-1.5 transition-all shadow-sm"
+                        type="button"
+                        onClick={() => setVoterSubTab('votes')}
+                        className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                          voterSubTab === 'votes'
+                            ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm'
+                            : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
+                        }`}
                       >
-                        <FileSpreadsheet className="w-4 h-4" />
-                        <span>Ekspor Excel</span>
+                        <BarChart3 className="w-3.5 h-3.5" />
+                        <span>Log Suara Masuk ({votes.length})</span>
                       </button>
                     </div>
+
+                    {voterSubTab === 'dpt' && (
+                      <button
+                        type="button"
+                        onClick={handleOpenAddStudent}
+                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center space-x-1.5 transition-all shadow-sm"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>+ Tambah Pemilih</span>
+                      </button>
+                    )}
                   </div>
 
-                  {/* Voters Table */}
-                  <div className="border border-slate-800 rounded-2xl overflow-hidden bg-slate-900/60">
-                    <div className="max-h-[50vh] overflow-y-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="sticky top-0 bg-slate-900 border-b border-slate-800 text-slate-400 uppercase font-semibold text-[11px]">
-                          <tr>
-                            <th className="py-3 px-4">No.</th>
-                            <th className="py-3 px-4">Waktu (WIB)</th>
-                            <th className="py-3 px-4">Nama Lengkap Pemilih</th>
-                            <th className="py-3 px-4">Kelas</th>
-                            <th className="py-3 px-4">Pilihan Calon</th>
-                            <th className="py-3 px-4">ID Suara</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800/60 text-slate-200">
-                          {filteredVotes.length === 0 ? (
-                            <tr>
-                              <td colSpan="6" className="py-8 text-center text-slate-500">
-                                Belum ada data pemilih yang sesuai.
-                              </td>
-                            </tr>
-                          ) : (
-                            filteredVotes.map((v, idx) => (
-                              <tr key={v.id || idx} className="hover:bg-slate-800/40 transition-colors">
-                                <td className="py-3 px-4 font-mono text-slate-400">{idx + 1}</td>
-                                <td className="py-3 px-4 text-slate-400">
-                                  {new Date(v.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                                </td>
-                                <td className="py-3 px-4 font-bold text-white">{v.voterName}</td>
-                                <td className="py-3 px-4">
-                                  <span className="px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20 font-medium">
-                                    {v.voterClass}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-4">
-                                  <span className="font-semibold text-amber-300">
-                                    No. {v.candidateNumber} - {v.candidateName}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-4 font-mono text-[10px] text-slate-500">
-                                  {v.id}
-                                </td>
+                  {/* SUBTAB 1: DAFTAR PEMILIH TETAP (DPT) */}
+                  {voterSubTab === 'dpt' && (
+                    <div className="space-y-3">
+                      {/* Stat summary bar */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between">
+                          <span className="text-slate-400">Total DPT:</span>
+                          <span className="font-bold text-white font-mono">{totalDptCount} Siswa</span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/20 flex items-center justify-between">
+                          <span className="text-emerald-400">Sudah Memilih:</span>
+                          <span className="font-bold text-emerald-300 font-mono">{totalVotedCount}</span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-500/20 flex items-center justify-between">
+                          <span className="text-amber-400">Belum Memilih:</span>
+                          <span className="font-bold text-amber-300 font-mono">{totalUnvotedCount}</span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-sky-950/30 border border-sky-500/20 flex items-center justify-between">
+                          <span className="text-sky-400">Partisipasi:</span>
+                          <span className="font-bold text-sky-300 font-mono">
+                            {totalDptCount > 0 ? ((totalVotedCount / totalDptCount) * 100).toFixed(1) : 0}%
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Search & Filter Bar */}
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
+                        <div className="relative w-full sm:w-72">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            placeholder="Cari nama, kelas, atau NIS..."
+                            value={studentSearch}
+                            onChange={(e) => { setStudentSearch(e.target.value); setStudentPage(1); }}
+                            className="w-full pl-9 pr-3.5 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                          <select
+                            value={studentClassFilter}
+                            onChange={(e) => { setStudentClassFilter(e.target.value); setStudentPage(1); }}
+                            className="px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                          >
+                            <option value="ALL">Semua Kelas (49 Kelas)</option>
+                            <optgroup label="Tingkat Kelas">
+                              <option value="GRADE_X">Tingkat X (Semua)</option>
+                              <option value="GRADE_XI">Tingkat XI (Semua)</option>
+                              <option value="GRADE_XII">Tingkat XII (Semua)</option>
+                            </optgroup>
+                            <optgroup label="Pilih Kelas Spesifik">
+                              {ALL_CLASS_OPTIONS.map(c => (
+                                <option key={c} value={c}>{c}</option>
+                              ))}
+                            </optgroup>
+                          </select>
+
+                          <select
+                            value={studentStatusFilter}
+                            onChange={(e) => { setStudentStatusFilter(e.target.value); setStudentPage(1); }}
+                            className="px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                          >
+                            <option value="ALL">Semua Status</option>
+                            <option value="VOTED">Sudah Memilih</option>
+                            <option value="NOT_VOTED">Belum Memilih</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* DPT Table */}
+                      <div className="border border-slate-800 rounded-2xl overflow-hidden bg-slate-900/60">
+                        <div className="max-h-[44vh] overflow-y-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="sticky top-0 bg-slate-900 border-b border-slate-800 text-slate-400 uppercase font-semibold text-[11px] z-10">
+                              <tr>
+                                <th className="py-2.5 px-3 w-12 text-center">No.</th>
+                                <th className="py-2.5 px-3">Nama Lengkap Siswa</th>
+                                <th className="py-2.5 px-3 w-28">Kelas</th>
+                                <th className="py-2.5 px-3 w-24">NIS</th>
+                                <th className="py-2.5 px-3 w-36">Status</th>
+                                <th className="py-2.5 px-3 w-24 text-center">Aksi</th>
                               </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-800/60 text-slate-200">
+                              {displayedStudents.length === 0 ? (
+                                <tr>
+                                  <td colSpan="6" className="py-8 text-center text-slate-500">
+                                    Tidak ada data pemilih yang cocok dengan pencarian/filter.
+                                  </td>
+                                </tr>
+                              ) : (
+                                displayedStudents.map((s, idx) => {
+                                  const rowNumber = (currentStudentPage - 1) * studentsPerPage + idx + 1;
+                                  const hasVoted = s.hasVoted ?? votedKeySet.has(`${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`);
+                                  return (
+                                    <tr key={s.id || idx} className="hover:bg-slate-800/40 transition-colors">
+                                      <td className="py-2.5 px-3 font-mono text-slate-500 text-center">{rowNumber}</td>
+                                      <td className="py-2.5 px-3 font-semibold text-white">{s.name}</td>
+                                      <td className="py-2.5 px-3">
+                                        <span className="px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20 font-medium text-[11px]">
+                                          {s.className}
+                                        </span>
+                                      </td>
+                                      <td className="py-2.5 px-3 font-mono text-slate-400 text-[11px]">
+                                        {s.nis || '-'}
+                                      </td>
+                                      <td className="py-2.5 px-3">
+                                        {hasVoted ? (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">
+                                            <CheckCircle className="w-3 h-3 text-emerald-400" />
+                                            <span>Sudah Memilih</span>
+                                          </span>
+                                        ) : (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 text-[11px]">
+                                            <Clock className="w-3 h-3 text-slate-500" />
+                                            <span>Belum Memilih</span>
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-2.5 px-3 text-center">
+                                        <div className="flex items-center justify-center space-x-1">
+                                          <button
+                                            type="button"
+                                            onClick={() => handleOpenEditStudent(s)}
+                                            className="p-1 rounded-lg bg-slate-800 hover:bg-amber-500/20 text-slate-400 hover:text-amber-300 transition-colors"
+                                            title="Edit Pemilih"
+                                          >
+                                            <Edit3 className="w-3.5 h-3.5" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeleteStudent(s)}
+                                            className="p-1 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors"
+                                            title="Hapus Pemilih dari DPT"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  );
+                                })
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {/* Pagination Bar */}
+                        <div className="px-4 py-2 bg-slate-900 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+                          <div>
+                            Menampilkan <span className="font-bold text-white">{filteredStudents.length > 0 ? (currentStudentPage - 1) * studentsPerPage + 1 : 0}</span> - <span className="font-bold text-white">{Math.min(currentStudentPage * studentsPerPage, filteredStudents.length)}</span> dari <span className="font-bold text-white">{filteredStudents.length}</span> pemilih terdaftar
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <button
+                              type="button"
+                              disabled={currentStudentPage <= 1}
+                              onClick={() => setStudentPage(p => Math.max(1, p - 1))}
+                              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-slate-800 text-slate-300 flex items-center space-x-1 transition-all"
+                            >
+                              <ChevronLeft className="w-3.5 h-3.5" />
+                              <span>Prev</span>
+                            </button>
+                            <span className="px-2 font-mono text-white text-[11px]">
+                              Hal. {currentStudentPage} / {totalStudentPages}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={currentStudentPage >= totalStudentPages}
+                              onClick={() => setStudentPage(p => Math.min(totalStudentPages, p + 1))}
+                              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-slate-800 text-slate-300 flex items-center space-x-1 transition-all"
+                            >
+                              <span>Next</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  )}
+
+                  {/* SUBTAB 2: LOG SUARA MASUK */}
+                  {voterSubTab === 'votes' && (
+                    <div className="space-y-4">
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div className="w-full sm:w-72">
+                          <input
+                            type="text"
+                            placeholder="Cari nama pemilih, kelas, atau paslon..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                          />
+                        </div>
+
+                        <div className="flex items-center space-x-2 w-full sm:w-auto">
+                          <span className="text-xs text-slate-400">Filter Jurusan:</span>
+                          <select
+                            value={classFilter}
+                            onChange={(e) => setClassFilter(e.target.value)}
+                            className="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                          >
+                            <option value="ALL">Semua Kelas</option>
+                            <option value="RPL">RPL (Rekayasa Perangkat Lunak)</option>
+                            <option value="TKJ">TKJ (Teknik Komputer Jaringan)</option>
+                            <option value="TP">TP (Teknik Pemesinan)</option>
+                            <option value="TKR">TKR (Teknik Kendaraan Ringan)</option>
+                            <option value="TEI">TEI (Teknik Elektronika Industri)</option>
+                            <option value="DKV">DKV (Desain Komunikasi Visual)</option>
+                          </select>
+
+                          <button
+                            onClick={() => exportVotesToExcel(votes, stats, settings)}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center space-x-1.5 transition-all shadow-sm"
+                          >
+                            <FileSpreadsheet className="w-4 h-4" />
+                            <span>Ekspor Excel</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Voters Table */}
+                      <div className="border border-slate-800 rounded-2xl overflow-hidden bg-slate-900/60">
+                        <div className="max-h-[50vh] overflow-y-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="sticky top-0 bg-slate-900 border-b border-slate-800 text-slate-400 uppercase font-semibold text-[11px]">
+                              <tr>
+                                <th className="py-3 px-4">No.</th>
+                                <th className="py-3 px-4">Waktu (WIB)</th>
+                                <th className="py-3 px-4">Nama Lengkap Pemilih</th>
+                                <th className="py-3 px-4">Kelas</th>
+                                <th className="py-3 px-4">Pilihan Calon</th>
+                                <th className="py-3 px-4">ID Suara</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-800/60 text-slate-200">
+                              {filteredVotes.length === 0 ? (
+                                <tr>
+                                  <td colSpan="6" className="py-8 text-center text-slate-500">
+                                    Belum ada data pemilih yang sesuai.
+                                  </td>
+                                </tr>
+                              ) : (
+                                filteredVotes.map((v, idx) => (
+                                  <tr key={v.id || idx} className="hover:bg-slate-800/40 transition-colors">
+                                    <td className="py-3 px-4 font-mono text-slate-400">{idx + 1}</td>
+                                    <td className="py-3 px-4 text-slate-400">
+                                      {new Date(v.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                    </td>
+                                    <td className="py-3 px-4 font-bold text-white">{v.voterName}</td>
+                                    <td className="py-3 px-4">
+                                      <span className="px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20 font-medium">
+                                        {v.voterClass}
+                                      </span>
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <span className="font-semibold text-amber-300">
+                                        No. {v.candidateNumber} - {v.candidateName}
+                                      </span>
+                                    </td>
+                                    <td className="py-3 px-4 font-mono text-[10px] text-slate-500">
+                                      {v.id}
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
