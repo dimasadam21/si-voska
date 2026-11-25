@@ -311,7 +311,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
               <div className="w-full h-48 sm:h-56 lg:h-[46vh] max-h-[360px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-amber-950/40 to-transparent">
                 <img 
                   src="/assets/images/mascot-right.png" 
-                  alt="Maskot Si Voska SKANISA" 
+                  alt="Maskot Si Voska SKANISA (Oranye)" 
                   className="h-full w-auto object-contain drop-shadow-[0_12px_18px_rgba(245,158,11,0.4)] transition-transform duration-500 group-hover:scale-105"
                 />
               </div>
