@@ -96,30 +96,119 @@ app.get('/api/settings', (req, res) => {
   res.json({ success: true, settings: safeSettings });
 });
 
-// GET Master Student List (DPT) for Autocomplete
+// GET Master Student List (DPT) with Voting Status
 app.get('/api/students', (req, res) => {
   const q = req.query.q ? req.query.q.toLowerCase() : '';
+  const classFilter = req.query.className || '';
   let list = db.students || defaultStudents;
+
+  // Compute hasVoted set for fast lookup
+  const votedKeySet = new Set((db.votes || []).map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`));
+
+  let enriched = list.map(s => ({
+    ...s,
+    hasVoted: votedKeySet.has(`${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`)
+  }));
+
   if (q) {
-    list = list.filter(s => s.name.toLowerCase().includes(q) || s.className.toLowerCase().includes(q));
+    enriched = enriched.filter(s =>
+      s.name.toLowerCase().includes(q) ||
+      s.className.toLowerCase().includes(q) ||
+      (s.nis && s.nis.toLowerCase().includes(q))
+    );
   }
-  res.json({ success: true, count: list.length, students: list });
+
+  if (classFilter && classFilter !== 'ALL') {
+    enriched = enriched.filter(s => s.className.toLowerCase().includes(classFilter.toLowerCase()));
+  }
+
+  res.json({ success: true, count: enriched.length, totalDpt: db.students.length, students: enriched });
 });
 
-// POST Add or Import Students (DPT)
+// POST Add Student to DPT
 app.post('/api/students', (req, res) => {
   const { name, className, nis } = req.body;
-  if (!name || !className) {
-    return res.status(400).json({ success: false, message: 'Nama dan kelas wajib diisi' });
+  if (!name || !name.trim() || !className || !className.trim()) {
+    return res.status(400).json({ success: false, message: 'Nama dan kelas pemilih wajib diisi' });
   }
+
+  const trimmedName = name.trim();
+  const trimmedClass = className.trim();
+
+  // Check duplicate
+  const exists = db.students.some(s =>
+    s.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
+    s.className.trim().toLowerCase() === trimmedClass.toLowerCase()
+  );
+  if (exists) {
+    return res.status(400).json({ success: false, message: `Siswa ${trimmedName} (${trimmedClass}) sudah ada di DPT` });
+  }
+
   const newStudent = {
-    name: name.trim(),
-    className: className.trim(),
-    nis: nis ? nis.trim() : `${Date.now()}`.slice(-5)
+    id: `STD-${String(db.students.length + 1).padStart(4, '0')}`,
+    name: trimmedName,
+    className: trimmedClass,
+    nis: nis ? nis.trim() : ''
   };
+
   db.students.push(newStudent);
+  db.settings.totalDpt = db.students.length;
   saveData(db);
-  res.json({ success: true, student: newStudent, message: 'Siswa berhasil ditambahkan ke DPT' });
+
+  res.json({ success: true, student: newStudent, message: 'Pemilih berhasil ditambahkan ke DPT' });
+});
+
+// PUT Edit Student in DPT
+app.put('/api/students/:id', (req, res) => {
+  const { id } = req.params;
+  const { name, className, nis } = req.body;
+
+  const idx = db.students.findIndex(s => String(s.id) === String(id));
+  if (idx === -1) {
+    return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
+  }
+
+  if (!name || !name.trim() || !className || !className.trim()) {
+    return res.status(400).json({ success: false, message: 'Nama dan kelas pemilih wajib diisi' });
+  }
+
+  const oldName = db.students[idx].name;
+  const oldClass = db.students[idx].className;
+
+  db.students[idx].name = name.trim();
+  db.students[idx].className = className.trim();
+  if (nis !== undefined) db.students[idx].nis = String(nis).trim();
+
+  // If this student already has votes recorded, update vote records for consistency
+  if (db.votes && db.votes.length > 0) {
+    db.votes.forEach(v => {
+      if (
+        (v.studentId && String(v.studentId) === String(id)) ||
+        (v.voterName.trim().toLowerCase() === oldName.trim().toLowerCase() && v.voterClass.trim().toLowerCase() === oldClass.trim().toLowerCase())
+      ) {
+        v.voterName = db.students[idx].name;
+        v.voterClass = db.students[idx].className;
+      }
+    });
+  }
+
+  saveData(db);
+  res.json({ success: true, student: db.students[idx], message: 'Data pemilih berhasil diperbarui' });
+});
+
+// DELETE Student from DPT
+app.delete('/api/students/:id', (req, res) => {
+  const { id } = req.params;
+  const idx = db.students.findIndex(s => String(s.id) === String(id));
+  if (idx === -1) {
+    return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
+  }
+
+  const deleted = db.students.splice(idx, 1)[0];
+  db.settings.totalDpt = db.students.length;
+  saveData(db);
+
+  res.json({ success: true, deleted, message: `Pemilih ${deleted.name} berhasil dihapus dari DPT` });
 });
 
 // POST Verify Admin PIN
