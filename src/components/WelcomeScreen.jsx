@@ -155,7 +155,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
           {/* Mobile Mascot Thumbnail Row */}
           <div className="flex lg:hidden items-center justify-center space-x-4 mb-2">
             <img src="/assets/images/mascot-left.png" alt="Maskot Biru" className="h-16 w-auto object-contain drop-shadow" />
-            <img src="/assets/images/mascot-right.png" alt="Maskot Oranye" className="h-16 w-auto object-contain drop-shadow" />
+            <img src="/assets/images/mascot-right.png" alt="Maskot Si Voska" className="h-16 w-auto object-contain drop-shadow" />
           </div>
 
           {/* ================= INPUT FORM CARD ================= */}
