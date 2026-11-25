@@ -8,6 +8,14 @@ import {
 } from 'lucide-react';
 import { exportVotesToExcel, exportReportToWord, formatIndonesianDate } from '../utils/exportUtils';
 
+const ALL_CLASS_OPTIONS = [
+  'X DKV A', 'X DKV B', 'X DPIB', 'X TAV', 'X TEI A', 'X TEI B', 'X TITL A', 'X TITL B', 'X TITL C',
+  'X TKJ A', 'X TKJ B', 'X TKP', 'X TKR A', 'X TKR B', 'X TKR C', 'X TPL', 'X TPM A', 'X TPM B', 'X TPM C', 'X TPTUP',
+  'XI DKV A', 'XI DKV B', 'XI DPIB', 'XI EA', 'XI EB', 'XI EC', 'XI FL', 'XI LA', 'XI LB', 'XI LC', 'XI LD',
+  'XI MA', 'XI MB', 'XI MC', 'XI OA', 'XI OC', 'XI TKJ A', 'XI TKJ B', 'XI TKP',
+  'XII DPIB', 'XII EA', 'XII EC', 'XII FL', 'XII LA', 'XII LB', 'XII MC', 'XII OC', 'XII TKJ B', 'XII TKP'
+];
+
 export default function AdminModal({
   isOpen,
   onClose,
