@@ -314,7 +314,7 @@ app.delete('/api/candidates/:id', (req, res) => {
   }
 
   const deleted = db.candidates.splice(index, 1)[0];
-  
+
   // Re-index candidate numbers (01, 02, 03, ...)
   db.candidates.forEach((c, idx) => {
     c.number = String(idx + 1).padStart(2, '0');
