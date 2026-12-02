@@ -24,13 +24,16 @@ export default function AdminModal({
   stats,
   votes = [],
   students = [],
+  localVotedKeys = [],
   onUpdateSettings,
   onAddCandidate,
   onUpdateCandidate,
   onDeleteCandidate,
   onResetVotes,
   onSeedVotes,
-  onRefreshData
+  onRefreshData,
+  onClearLocalVotes,
+  onClearSingleLocalVote
 }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -43,6 +46,7 @@ export default function AdminModal({
   const [dptInput, setDptInput] = useState(settings?.totalDpt || 1789);
   const [electionTitleInput, setElectionTitleInput] = useState(settings?.electionTitle || '');
   const [votingOpenInput, setVotingOpenInput] = useState(settings?.votingOpen ?? true);
+  const [singleVoteOnlyInput, setSingleVoteOnlyInput] = useState(settings?.singleVoteOnly ?? true);
   const [newPinInput, setNewPinInput] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState({ type: '', text: '' });
 
@@ -108,6 +112,7 @@ export default function AdminModal({
       setDptInput(settings?.totalDpt || 1450);
       setElectionTitleInput(settings?.electionTitle || '');
       setVotingOpenInput(settings?.votingOpen ?? true);
+      setSingleVoteOnlyInput(settings?.singleVoteOnly ?? true);
     } else {
       setPinError('PIN Admin salah. Silakan coba lagi (Default: admin123).');
     }
@@ -122,6 +127,7 @@ export default function AdminModal({
       totalDpt: parseInt(dptInput, 10),
       electionTitle: electionTitleInput,
       votingOpen: votingOpenInput,
+      singleVoteOnly: singleVoteOnlyInput,
       newPin: newPinInput.trim() || undefined
     });
     setNewPinInput('');
@@ -339,6 +345,7 @@ export default function AdminModal({
       });
       const data = await res.json();
       if (data.success) {
+        if (onClearLocalVotes) onClearLocalVotes();
         showFeedback('Seluruh data suara berhasil direset! Semua siswa dapat voting ulang.');
         setResetPinInput('');
         if (onRefreshData) onRefreshData();
@@ -363,6 +370,7 @@ export default function AdminModal({
       });
       const data = await res.json();
       if (data.success) {
+        if (onClearSingleLocalVote) onClearSingleLocalVote(student);
         showFeedback(`Hak suara ${student.name} berhasil direset! Siswa dapat memilih kembali.`);
         if (onRefreshData) onRefreshData();
       } else {
@@ -374,9 +382,10 @@ export default function AdminModal({
   };
 
   // Build set of voted voter keys for quick lookup
-  const votedKeySet = new Set(
-    votes.map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`)
-  );
+  const votedKeySet = new Set([
+    ...votes.map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`),
+    ...(localVotedKeys || [])
+  ]);
 
   // Filtered DPT students
   const filteredStudents = (students || []).filter((s) => {
@@ -1549,7 +1558,7 @@ export default function AdminModal({
                     </div>
 
                     {/* SAKELAR BUKA/TUTUP PEMILOS */}
-                    <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-700/80 flex items-center justify-between">
+                    <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-700/80 flex items-center justify-between gap-4">
                       <div>
                         <h6 className="text-xs font-bold text-white">
                           Status Bilik Suara Elektronik
@@ -1563,12 +1572,41 @@ export default function AdminModal({
                       <button
                         type="button"
                         onClick={() => setVotingOpenInput(!votingOpenInput)}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${votingOpenInput
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex-shrink-0 ${votingOpenInput
                           ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                           : 'bg-rose-600 hover:bg-rose-500 text-white'
                           }`}
                       >
                         {votingOpenInput ? 'Bilik Dibuka (Aktif)' : 'Bilik Ditutup (Kunci)'}
+                      </button>
+                    </div>
+
+                    {/* SAKELAR DEFAULT: 1 PEMILIH = 1 HAK SUARA (DPT TIDAK BISA MEMILIH LAGI) */}
+                    <div className="p-5 rounded-2xl bg-slate-900/80 border border-amber-500/30 flex items-center justify-between gap-4">
+                      <div>
+                        <div className="flex items-center space-x-2">
+                          <h6 className="text-xs font-bold text-white">
+                            Kunci Hak Suara DPT (1 Pemilih = 1x Memilih)
+                          </h6>
+                          <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                            Default Aktif
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {singleVoteOnlyInput
+                            ? 'Terkunci (Default): Pemilih DPT yang sudah memilih tidak dapat memilih lagi.'
+                            : 'Mode Simulasi: Pemilih yang sudah memilih masih diperbolehkan memilih kembali.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSingleVoteOnlyInput(!singleVoteOnlyInput)}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex-shrink-0 ${singleVoteOnlyInput
+                          ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                          : 'bg-amber-600 hover:bg-amber-500 text-slate-950'
+                          }`}
+                      >
+                        {singleVoteOnlyInput ? 'Terkunci 1x Pilih (Aktif)' : 'Bebas Pilih Ulang'}
                       </button>
                     </div>
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { User, CheckCircle2, ArrowRight, ShieldCheck, Award, Search, Sparkles, AlertTriangle, XCircle } from 'lucide-react';
 
-export default function WelcomeScreen({ onStartVoting, votingOpen, settings, students = [], votes = [] }) {
+export default function WelcomeScreen({ onStartVoting, votingOpen, settings, students = [], votes = [], localVotedKeys = [] }) {
   const [voterName, setVoterName] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
@@ -11,11 +11,17 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
   const dropdownRef = useRef(null);
   const inputRef = useRef(null);
 
-  // Helper: Cek apakah siswa sudah memilih
+  // Settingan default: DPT yang sudah memilih TIDAK bisa memilih lagi
+  const singleVoteOnly = settings?.singleVoteOnly !== false;
+
+  // Helper: Cek apakah siswa sudah memilih (server / votes / localStorage)
   const checkHasVoted = (student) => {
     if (!student) return false;
     const sName = student.name.trim().toLowerCase();
     const sClass = student.className.trim().toLowerCase();
+    const key = `${sName}__${sClass}`;
+    if (student.hasVoted) return true;
+    if (Array.isArray(localVotedKeys) && localVotedKeys.includes(key)) return true;
     return (votes || []).some(v =>
       v.voterName.trim().toLowerCase() === sName &&
       v.voterClass.trim().toLowerCase() === sClass
@@ -72,9 +78,9 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
     setErrorMsg('');
   };
 
-  // Current detected student & status
+  // Current detected student & status (terkunci jika singleVoteOnly aktif)
   const currentStudent = selectedStudent || students.find(s => s.name.trim().toLowerCase() === voterName.trim().toLowerCase());
-  const isCurrentStudentVoted = currentStudent ? checkHasVoted(currentStudent) : false;
+  const isCurrentStudentVoted = singleVoteOnly && currentStudent ? checkHasVoted(currentStudent) : false;
 
   // Submit voting
   const handleSubmit = (e) => {
@@ -266,9 +272,9 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
                             </div>
 
                             <div className="flex items-center space-x-1.5">
-                              {voted ? (
+                              {singleVoteOnly && voted ? (
                                 <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
-                                  Sudah Memilih
+                                  Sudah Memilih 🔒
                                 </span>
                               ) : (
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
