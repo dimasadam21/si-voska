@@ -8,9 +8,9 @@
     "quoteDuration": 3,
     "adminPin": "admin123",
     "votingOpen": true,
+    "singleVoteOnly": true,
     "academicYear": "2024/2025",
-    "electionTitle": "Pemilihan Ketua OSIS",
-    "singleVoteOnly": true
+    "electionTitle": "Pemilihan Ketua OSIS"
   },
   "candidates": [
     {
