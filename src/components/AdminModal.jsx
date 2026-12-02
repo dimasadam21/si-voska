@@ -509,13 +509,29 @@ export default function AdminModal({
 
           <div className="flex items-center space-x-2">
             {isAuthenticated && (
-              <button
-                onClick={onRefreshData}
-                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-amber-300 transition-colors"
-                title="Segarkan Data Real-time"
-              >
-                <RefreshCw className="w-4 h-4" />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onRefreshData}
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-amber-300 transition-colors"
+                  title="Segarkan Data Real-time"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAuthenticated(false);
+                    setPinInput('');
+                    setPinError('');
+                  }}
+                  className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 transition-colors flex items-center space-x-1 text-xs font-semibold"
+                  title="Kunci / Keluar dari Panel Admin"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Kunci</span>
+                </button>
+              </>
             )}
             <button
               onClick={onClose}
