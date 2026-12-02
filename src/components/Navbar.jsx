@@ -23,8 +23,8 @@ export default function Navbar({ onOpenAdmin, votingOpen }) {
   });
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-amber-500/20 bg-[#071324]/90 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <header className="flex-shrink-0 z-40 w-full border-b border-amber-500/20 bg-[#071324]/90 backdrop-blur-md">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between">
         
         {/* Brand / Logo Resmi SKANISA (Segilima Tanpa Background Putih) */}
         <div className="flex items-center space-x-3">

@@ -243,7 +243,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between selection:bg-amber-500 selection:text-slate-950">
+    <div className="h-[100dvh] w-full overflow-hidden flex flex-col justify-between selection:bg-amber-500 selection:text-slate-950">
 
       {/* Universal Top Navigation */}
       <Navbar
@@ -252,7 +252,7 @@ export default function App() {
       />
 
       {/* Main View Router */}
-      <main className="flex-1">
+      <main className="flex-1 min-h-0 w-full overflow-hidden flex flex-col">
         {currentView === 'welcome' && (
           <WelcomeScreen
             onStartVoting={handleStartVoting}

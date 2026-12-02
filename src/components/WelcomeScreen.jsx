@@ -108,7 +108,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
   };
 
   return (
-    <div className="relative h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] flex flex-col justify-between px-3 sm:px-6 lg:px-8 py-2 lg:py-3 overflow-hidden">
+    <div className="relative h-full w-full flex flex-col justify-between px-3 sm:px-6 lg:px-8 py-1.5 sm:py-2 overflow-hidden">
 
       {/* Background Ambient Glows */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-sky-500/10 rounded-full blur-[100px] pointer-events-none"></div>
@@ -116,7 +116,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
       <div className="absolute top-1/3 right-1/4 w-[300px] h-[300px] bg-indigo-500/10 rounded-full blur-[90px] pointer-events-none"></div>
 
       {/* Main 3-Column Balanced Stage */}
-      <div className="w-full max-w-7xl mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center">
+      <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-6 items-center">
 
         {/* ================= MASKOT KIRI (Robot Biru SKANISA) ================= */}
         <div className="hidden lg:flex lg:col-span-3 flex-col items-center justify-center animate-float-slow">
@@ -124,7 +124,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
             <div className="absolute -inset-1.5 bg-gradient-to-r from-sky-500 to-cyan-400 rounded-3xl blur-md opacity-30 group-hover:opacity-50 transition duration-500"></div>
 
             <div className="relative bg-gradient-to-b from-slate-900/95 to-slate-950/95 p-3 rounded-3xl border border-sky-500/30 shadow-2xl flex flex-col items-center">
-              <div className="w-full h-48 sm:h-56 lg:h-[46vh] max-h-[360px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-sky-950/40 to-transparent">
+              <div className="w-full h-[38vh] max-h-[340px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-sky-950/40 to-transparent">
                 <img
                   src="/assets/images/mascot-left.png"
                   alt="Maskot Si Voska SKANISA (Biru)"
@@ -174,9 +174,9 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
           </p>
 
           {/* Mobile Mascot Thumbnail Row */}
-          <div className="flex lg:hidden items-center justify-center space-x-4 mb-2">
-            <img src="/assets/images/mascot-left.png" alt="Maskot Biru" className="h-16 w-auto object-contain drop-shadow" />
-            <img src="/assets/images/mascot-right.png" alt="Maskot Oranye" className="h-16 w-auto object-contain drop-shadow" />
+          <div className="flex lg:hidden items-center justify-center space-x-4 mb-1.5">
+            <img src="/assets/images/mascot-left.png" alt="Maskot Biru" className="h-12 sm:h-14 w-auto object-contain drop-shadow" />
+            <img src="/assets/images/mascot-right.png" alt="Maskot Oranye" className="h-12 sm:h-14 w-auto object-contain drop-shadow" />
           </div>
 
           {/* ================= INPUT FORM CARD ================= */}
@@ -392,7 +392,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
             <div className="absolute -inset-1.5 bg-gradient-to-r from-amber-500 to-orange-400 rounded-3xl blur-md opacity-30 group-hover:opacity-50 transition duration-500"></div>
 
             <div className="relative bg-gradient-to-b from-slate-900/95 to-slate-950/95 p-3 rounded-3xl border border-amber-500/30 shadow-2xl flex flex-col items-center">
-              <div className="w-full h-48 sm:h-56 lg:h-[46vh] max-h-[360px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-amber-950/40 to-transparent">
+              <div className="w-full h-[38vh] max-h-[340px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-amber-950/40 to-transparent">
                 <img
                   src="/assets/images/mascot-right.png"
                   alt="Maskot Si Voska SKANISA (Oranye)"

@@ -23,10 +23,10 @@ export default function VotingScreen({
   };
 
   return (
-    <div className="h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] px-3 sm:px-6 py-2 flex flex-col justify-between overflow-hidden">
+    <div className="h-full w-full px-3 sm:px-6 py-1.5 sm:py-2 flex flex-col justify-between overflow-hidden">
 
       {/* ================= COMPACT HEADER BAR ================= */}
-      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
+      <div className="flex-shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
 
         {/* Back Button */}
         <button
@@ -101,7 +101,7 @@ export default function VotingScreen({
               <img
                 src={candidate.photo}
                 alt={candidate.name}
-                className="h-full max-h-[38vh] w-auto object-contain drop-shadow transition-transform duration-500 group-hover:scale-105"
+                className="h-full max-h-full w-auto object-contain drop-shadow transition-transform duration-500 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent pointer-events-none"></div>
             </div>
