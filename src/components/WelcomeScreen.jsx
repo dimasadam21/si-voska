@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { User, CheckCircle2, ArrowRight, ShieldCheck, Award, Search, Sparkles, AlertTriangle, XCircle, Play, Video } from 'lucide-react';
-import TutorialVideoModal from './TutorialVideoModal';
+import { User, CheckCircle2, ArrowRight, ShieldCheck, Award, Search, Sparkles, AlertTriangle, XCircle } from 'lucide-react';
 
 export default function WelcomeScreen({ onStartVoting, votingOpen, settings, students = [], votes = [] }) {
   const [voterName, setVoterName] = useState('');
@@ -8,7 +7,6 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
   const [suggestions, setSuggestions] = useState([]);
   const [showDropdown, setShowDropdown] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [isTutorialOpen, setIsTutorialOpen] = useState(false);
 
   const dropdownRef = useRef(null);
   const inputRef = useRef(null);
@@ -383,18 +381,6 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
                 <span>Pilihan dijamin 100% Rahasia, Aman, Bebas, dan Sah</span>
               </div>
 
-              {/* Tutorial Helper Link */}
-              <div className="mt-2 text-center">
-                <button
-                  type="button"
-                  onClick={() => setIsTutorialOpen(true)}
-                  className="inline-flex items-center space-x-1.5 text-[11px] text-amber-400 hover:text-amber-300 font-semibold transition-colors"
-                >
-                  <Play className="w-3 h-3 fill-amber-400" />
-                  <span>Belum tahu cara voting? Tonton Video Tutorial (Ada Suara) 🔊</span>
-                </button>
-              </div>
-
             </div>
           </div>
 
@@ -424,61 +410,9 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
               </div>
             </div>
           </div>
-
-          {/* ================= FITUR VIDEO TUTORIAL (YANG BERGARIS MERAH) ================= */}
-          <div className="mt-3.5 w-full max-w-[260px]">
-            <button
-              type="button"
-              onClick={() => setIsTutorialOpen(true)}
-              className="w-full relative group overflow-hidden rounded-2xl p-2.5 sm:p-3 bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white shadow-xl shadow-red-950/60 border-2 border-red-400/60 transition-all duration-300 transform hover:scale-[1.03] active:scale-[0.98] flex items-center justify-between"
-            >
-              <div className="absolute -inset-1 bg-gradient-to-r from-red-500 to-amber-400 rounded-2xl blur-sm opacity-50 group-hover:opacity-80 transition duration-300"></div>
-
-              <div className="relative z-10 flex items-center space-x-2.5 text-left">
-                <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-inner animate-pulse flex-shrink-0">
-                  <Play className="w-5 h-5 fill-white translate-x-0.5" />
-                </div>
-                <div>
-                  <div className="flex items-center space-x-1.5">
-                    <span className="font-extrabold text-xs tracking-wide">Video Tutorial</span>
-                    <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-black uppercase shadow-sm">
-                      Ada Suara 🔊
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-red-100 font-medium">
-                    Panduan cara voting pemilih
-                  </p>
-                </div>
-              </div>
-
-              <div className="relative z-10 w-6 h-6 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
-                <Sparkles className="w-3.5 h-3.5 text-amber-200" />
-              </div>
-            </button>
-          </div>
         </div>
 
       </div>
-
-      {/* Floating Tutorial Button for Mobile */}
-      <button
-        type="button"
-        onClick={() => setIsTutorialOpen(true)}
-        className="lg:hidden fixed bottom-4 right-4 z-40 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-red-600 to-amber-600 text-white font-bold text-xs shadow-2xl border border-red-400/50 flex items-center space-x-2 animate-bounce-subtle"
-      >
-        <Play className="w-4 h-4 fill-white" />
-        <span>Tutorial Voting (Ada Suara) 🔊</span>
-      </button>
-
-      {/* Tutorial Video Modal Component */}
-      <TutorialVideoModal
-        isOpen={isTutorialOpen}
-        onClose={() => setIsTutorialOpen(false)}
-        onStartVoting={() => {
-          setIsTutorialOpen(false);
-          if (inputRef.current) inputRef.current.focus();
-        }}
-      />
 
       {/* Bottom Footer Note */}
       <div className="text-center text-[10px] text-slate-500 py-0.5">
