@@ -42,17 +42,18 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
     setErrorMsg('');
 
     if (query.trim().length >= 1) {
-      const qLower = query.toLowerCase();
+      const qLower = query.trim().toLowerCase();
       const matched = students.filter(s =>
         s.name.toLowerCase().includes(qLower) ||
-        (s.nis && s.nis.toLowerCase().includes(qLower))
-      ).slice(0, 8); // top 8 suggestions
+        (s.className && s.className.toLowerCase().includes(qLower)) ||
+        (s.nis && String(s.nis).toLowerCase().includes(qLower))
+      ).slice(0, 25); // top 25 suggestions
 
       setSuggestions(matched);
       setShowDropdown(matched.length > 0);
 
       // Check if exact match
-      const exact = students.find(s => s.name.toLowerCase() === query.trim().toLowerCase());
+      const exact = students.find(s => s.name.trim().toLowerCase() === qLower);
       if (exact) {
         setSelectedStudent(exact);
       } else {
@@ -331,6 +332,11 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
                       </div>
                     </div>
                   )
+                ) : voterName.trim().length >= 1 && suggestions.length > 0 ? (
+                  <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center space-x-2 text-sky-300 text-xs animate-fade-in">
+                    <Search className="w-4 h-4 text-sky-400 flex-shrink-0" />
+                    <span>Ditemukan {suggestions.length} nama cocok di DPT. Silakan klik nama Anda pada daftar di atas.</span>
+                  </div>
                 ) : voterName.trim().length >= 3 ? (
                   <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center space-x-2 text-amber-300 text-xs animate-fade-in">
                     <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />

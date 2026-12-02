@@ -4,6 +4,8 @@ import WelcomeScreen from './components/WelcomeScreen';
 import VotingScreen from './components/VotingScreen';
 import SuccessScreen from './components/SuccessScreen';
 import AdminModal from './components/AdminModal';
+import { defaultStudents } from '../server/studentsData.js';
+import { defaultData } from '../server/defaultData.js';
 
 export default function App() {
   const [currentView, setCurrentView] = useState('welcome'); // 'welcome' | 'voting' | 'success'
@@ -11,29 +13,26 @@ export default function App() {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Application Data States
+  // Application Data States (initialized with embedded DPT & defaults so search works immediately)
   const [settings, setSettings] = useState({
-    appName: "Si Voska",
-    subTitle: "Sistem Voting SKANISA",
-    schoolName: "SMK Negeri 1 Magelang",
-    quote: "Selamat Anda telah berpartisipasi dan mensukseskan program Pemilos SMKN 1 Magelang. Satu suara Anda adalah langkah nyata memajukan almamater SKANISA yang unggul, berkarakter, dan berprestasi!",
-    totalDpt: 1450,
-    quoteDuration: 3,
-    votingOpen: true,
-    academicYear: "2024/2025",
-    adminPin: "admin123"
+    ...defaultData.settings,
+    totalDpt: defaultStudents.length
   });
 
-  const [candidates, setCandidates] = useState([]);
-  const [students, setStudents] = useState([]);
+  const [candidates, setCandidates] = useState(defaultData.candidates || []);
+  const [students, setStudents] = useState(defaultStudents || []);
   const [votes, setVotes] = useState([]);
   const [stats, setStats] = useState({
-    totalDpt: 1450,
+    totalDpt: defaultStudents.length,
     totalVotes: 0,
-    totalAbstain: 1450,
+    totalAbstain: defaultStudents.length,
     turnoutPercentage: 0,
     votingOpen: true,
-    candidateStats: []
+    candidateStats: (defaultData.candidates || []).map(c => ({
+      ...c,
+      count: 0,
+      percentage: 0
+    }))
   });
 
   // Fetch all initial data from backend API

@@ -14,17 +14,24 @@ const projectRoot = path.join(__dirname, '..');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const IS_VERCEL = !!process.env.VERCEL;
 
 app.use(cors());
 app.use(express.json());
 
-// Setup static file serving
-const uploadsDir = path.join(projectRoot, 'public', 'uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
+// Setup static file serving (use /tmp on Vercel read-only filesystem)
+const uploadsDir = IS_VERCEL ? '/tmp/uploads' : path.join(projectRoot, 'public', 'uploads');
+try {
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+} catch (err) {
+  console.warn('Uploads directory init notice:', err.message);
 }
-app.use('/uploads', express.static(uploadsDir));
-app.use(express.static(path.join(projectRoot, 'public')));
+if (!IS_VERCEL) {
+  app.use('/uploads', express.static(uploadsDir));
+  app.use(express.static(path.join(projectRoot, 'public')));
+}
 
 // Configure Multer for custom candidate photo uploads
 const storage = multer.diskStorage({
@@ -38,7 +45,6 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 // Database File Persistence
-const IS_VERCEL = !!process.env.VERCEL;
 const VERCEL_TMP_FILE = '/tmp/data.json';
 const DATA_FILE = path.join(__dirname, 'data.json');
 
@@ -97,7 +103,9 @@ db.candidates.forEach((c, idx) => {
     c.photo = `/assets/images/candidate-${idx + 1}.svg`;
   }
 });
-saveData(db);
+if (!IS_VERCEL) {
+  saveData(db);
+}
 
 // ================= API ROUTES =================
 
@@ -566,16 +574,18 @@ app.get('/api/export/word', async (req, res) => {
   }
 });
 
-// Serve production built frontend if dist exists
-const distDir = path.join(projectRoot, 'dist');
-if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
-  app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/assets')) {
-      return next();
-    }
-    res.sendFile(path.join(distDir, 'index.html'));
-  });
+// Serve production built frontend if dist exists (non-Vercel local/VPS mode)
+if (!IS_VERCEL) {
+  const distDir = path.join(projectRoot, 'dist');
+  if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/assets')) {
+        return next();
+      }
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
 }
 
 if (!process.env.VERCEL) {
