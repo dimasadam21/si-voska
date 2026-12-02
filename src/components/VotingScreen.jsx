@@ -75,7 +75,7 @@ export default function VotingScreen({
         {candidates.map((candidate) => (
           <div
             key={candidate.id}
-            className="group relative flex flex-col justify-between glass-card-candidate rounded-2xl p-2.5 sm:p-3 border border-slate-700/70 hover:border-amber-400/80 transition-all duration-300 shadow-xl overflow-hidden"
+            className="group relative min-h-0 h-full flex flex-col justify-between glass-card-candidate rounded-2xl p-2 sm:p-3 border border-slate-700/70 hover:border-amber-400/80 transition-all duration-300 shadow-xl overflow-hidden"
           >
             {/* Top row: Number Badge & Visi/Misi */}
             <div className="flex items-center justify-between mb-1.5">

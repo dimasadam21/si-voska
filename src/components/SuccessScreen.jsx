@@ -64,7 +64,7 @@ export default function SuccessScreen({ voter, quote, quoteDuration = 3, onReset
         
         {/* Animated Golden Trophy / Checkmark Badge */}
         <div className="relative mb-2.5 sm:mb-4 group flex-shrink-0">
-          <div className="w-16 h-16 sm:w-22 sm:h-22 md:w-24 md:h-24 rounded-full bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-200 p-1 shadow-glow-gold animate-pulseGlow flex items-center justify-center">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-full bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-200 p-1 shadow-glow-gold animate-pulseGlow flex items-center justify-center">
             <div className="w-full h-full rounded-full bg-[#0b192c] flex items-center justify-center border border-amber-300/40">
               <CheckCircle2 className="w-9 h-9 sm:w-12 sm:h-12 text-amber-400 stroke-[2.5]" />
             </div>
