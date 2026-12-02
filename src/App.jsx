@@ -8,8 +8,17 @@ import { defaultStudents } from '../server/studentsData.js';
 import { defaultData } from '../server/defaultData.js';
 
 const LOCAL_VOTED_STORAGE_KEY = 'si_voska_voted_keys';
+const LOCAL_ADMIN_PIN_KEY = 'si_voska_admin_pin';
 const makeVoterKey = (name, className) =>
   `${String(name || '').trim().toLowerCase()}__${String(className || '').trim().toLowerCase()}`;
+
+function readLocalAdminPin() {
+  try {
+    return localStorage.getItem(LOCAL_ADMIN_PIN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
 
 function readLocalVotedKeys() {
   try {
@@ -68,6 +77,7 @@ export default function App() {
   // Application Data States (initialized with embedded DPT & defaults so search works immediately)
   const [settings, setSettings] = useState({
     ...defaultData.settings,
+    adminPin: readLocalAdminPin() || defaultData.settings.adminPin,
     totalDpt: defaultStudents.length
   });
 
@@ -182,8 +192,15 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Admin action: update settings (quote, DPT, etc.)
+  // Admin action: update settings (quote, DPT, adminPin, etc.)
   const handleUpdateSettings = async (newSettings) => {
+    const trimmedNewPin = newSettings.newPin ? String(newSettings.newPin).trim() : '';
+    if (trimmedNewPin) {
+      try {
+        localStorage.setItem(LOCAL_ADMIN_PIN_KEY, trimmedNewPin);
+      } catch {}
+    }
+
     try {
       const res = await fetch('/api/settings', {
         method: 'POST',
@@ -192,12 +209,20 @@ export default function App() {
       });
       const data = await res.json();
       if (data.success) {
-        setSettings(prev => ({ ...prev, ...data.settings }));
+        setSettings(prev => ({
+          ...prev,
+          ...data.settings,
+          adminPin: trimmedNewPin || prev.adminPin
+        }));
         await fetchData();
       }
     } catch (err) {
       console.error('Error updating settings:', err);
-      setSettings(prev => ({ ...prev, ...newSettings }));
+      setSettings(prev => ({
+        ...prev,
+        ...newSettings,
+        adminPin: trimmedNewPin || prev.adminPin
+      }));
     }
   };
 

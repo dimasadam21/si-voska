@@ -38,6 +38,7 @@ export default function AdminModal({
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [activeTab, setActiveTab] = useState('quickcount'); // 'quickcount' | 'candidates' | 'voters' | 'export' | 'settings'
 
   // Settings form state
@@ -101,26 +102,75 @@ export default function AdminModal({
     setTimeout(() => setFeedbackMsg({ type: '', text: '' }), 3500);
   };
 
-  // Handle PIN verification
-  const handleLogin = (e) => {
+  // Handle PIN verification against backend (with localStorage sync for Vercel serverless)
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (pinInput === (settings?.adminPin || 'admin123')) {
+    const enteredPin = pinInput.trim();
+    if (!enteredPin) {
+      setPinError('Masukkan PIN / kata sandi Admin terlebih dahulu.');
+      return;
+    }
+
+    let localCustomPin = '';
+    try {
+      localCustomPin = localStorage.getItem('si_voska_admin_pin') || '';
+    } catch {}
+
+    setIsLoggingIn(true);
+    setPinError('');
+
+    const applyAuthenticatedState = () => {
       setIsAuthenticated(true);
       setPinError('');
+      setPinInput('');
       setQuoteInput(settings?.quote || '');
       setQuoteDurationInput(settings?.quoteDuration || 3);
-      setDptInput(settings?.totalDpt || 1450);
+      setDptInput(settings?.totalDpt || 1789);
       setElectionTitleInput(settings?.electionTitle || '');
       setVotingOpenInput(settings?.votingOpen ?? true);
       setSingleVoteOnlyInput(settings?.singleVoteOnly ?? true);
-    } else {
-      setPinError('PIN Admin salah. Silakan coba lagi (Default: admin123).');
+    };
+
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: enteredPin })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        // On Vercel serverless cold-start, if user already changed PIN locally, block stale default 'admin123'
+        if (data.isServerless && localCustomPin && enteredPin !== localCustomPin) {
+          setPinError('Kata sandi / PIN Admin salah. Gunakan kata sandi baru yang telah disimpan.');
+        } else {
+          applyAuthenticatedState();
+        }
+      } else if (data.isServerless && localCustomPin && enteredPin === localCustomPin) {
+        // Serverless container cold-started with default PIN while user has custom PIN in localStorage:
+        // authenticate and re-sync custom PIN to warm server container
+        await onUpdateSettings({ newPin: localCustomPin });
+        applyAuthenticatedState();
+      } else {
+        setPinError('PIN / Kata sandi Admin salah. Silakan coba lagi.');
+      }
+    } catch {
+      // Offline / network fallback check
+      const fallbackPin = localCustomPin || settings?.adminPin || 'admin123';
+      if (enteredPin === fallbackPin) {
+        applyAuthenticatedState();
+      } else {
+        setPinError('PIN / Kata sandi Admin salah. Silakan coba lagi.');
+      }
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
   // Handle saving general settings
   const handleSaveSettings = async (e) => {
     e.preventDefault();
+    const trimmedPin = newPinInput.trim();
     await onUpdateSettings({
       quote: quoteInput,
       quoteDuration: parseInt(quoteDurationInput, 10) || 3,
@@ -128,10 +178,14 @@ export default function AdminModal({
       electionTitle: electionTitleInput,
       votingOpen: votingOpenInput,
       singleVoteOnly: singleVoteOnlyInput,
-      newPin: newPinInput.trim() || undefined
+      newPin: trimmedPin || undefined
     });
     setNewPinInput('');
-    showFeedback('Pengaturan berhasil diperbarui!');
+    showFeedback(
+      trimmedPin
+        ? 'Pengaturan & Kata Sandi / PIN Admin baru berhasil disimpan!'
+        : 'Pengaturan berhasil diperbarui!'
+    );
   };
 
   // Open candidate modal for creating new candidate
@@ -513,9 +567,10 @@ export default function AdminModal({
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs uppercase tracking-wider transition-all shadow-glow-gold"
+                disabled={isLoggingIn}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-60 text-slate-950 font-bold text-xs uppercase tracking-wider transition-all shadow-glow-gold"
               >
-                Masuk ke Panel Admin
+                {isLoggingIn ? 'Memverifikasi...' : 'Masuk ke Panel Admin'}
               </button>
             </form>
           </div>

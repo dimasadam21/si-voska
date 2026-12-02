@@ -233,10 +233,10 @@ app.delete('/api/students/:id', (req, res) => {
 // POST Verify Admin PIN
 app.post('/api/admin/login', (req, res) => {
   const { pin } = req.body;
-  if (pin === db.settings.adminPin) {
-    res.json({ success: true, token: 'authenticated-skanisa-admin' });
+  if (String(pin || '').trim() === String(db.settings.adminPin || 'admin123').trim()) {
+    res.json({ success: true, token: 'authenticated-skanisa-admin', isServerless: IS_VERCEL });
   } else {
-    res.status(401).json({ success: false, message: 'PIN Admin tidak valid' });
+    res.status(401).json({ success: false, message: 'PIN Admin tidak valid', isServerless: IS_VERCEL });
   }
 });
 
@@ -249,7 +249,9 @@ app.post('/api/settings', (req, res) => {
   if (electionTitle !== undefined) db.settings.electionTitle = electionTitle;
   if (votingOpen !== undefined) db.settings.votingOpen = Boolean(votingOpen);
   if (singleVoteOnly !== undefined) db.settings.singleVoteOnly = Boolean(singleVoteOnly);
-  if (newPin && newPin.trim().length >= 4) db.settings.adminPin = newPin.trim();
+  if (newPin && String(newPin).trim().length >= 1) {
+    db.settings.adminPin = String(newPin).trim();
+  }
 
   saveData(db);
   const { adminPin, ...safeSettings } = db.settings;
