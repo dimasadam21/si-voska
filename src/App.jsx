@@ -7,11 +7,63 @@ import AdminModal from './components/AdminModal';
 import { defaultStudents } from '../server/studentsData.js';
 import { defaultData } from '../server/defaultData.js';
 
+const LOCAL_VOTED_STORAGE_KEY = 'si_voska_voted_keys';
+const makeVoterKey = (name, className) =>
+  `${String(name || '').trim().toLowerCase()}__${String(className || '').trim().toLowerCase()}`;
+
+function readLocalVotedKeys() {
+  try {
+    const raw = localStorage.getItem(LOCAL_VOTED_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const [currentView, setCurrentView] = useState('welcome'); // 'welcome' | 'voting' | 'success'
   const [activeVoter, setActiveVoter] = useState(null); // { name: '', className: '' }
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [localVotedKeys, setLocalVotedKeys] = useState(() => readLocalVotedKeys());
+
+  const persistLocalVotedKeys = useCallback((nextKeys) => {
+    setLocalVotedKeys(nextKeys);
+    try {
+      localStorage.setItem(LOCAL_VOTED_STORAGE_KEY, JSON.stringify(nextKeys));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
+  const markLocalVoterDone = useCallback((name, className) => {
+    const key = makeVoterKey(name, className);
+    setLocalVotedKeys(prev => {
+      if (prev.includes(key)) return prev;
+      const next = [...prev, key];
+      try {
+        localStorage.setItem(LOCAL_VOTED_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const clearAllLocalVotedKeys = useCallback(() => {
+    persistLocalVotedKeys([]);
+  }, [persistLocalVotedKeys]);
+
+  const clearSingleLocalVotedKey = useCallback((student) => {
+    if (!student) return;
+    const key = makeVoterKey(student.name, student.className);
+    setLocalVotedKeys(prev => {
+      const next = prev.filter(k => k !== key);
+      try {
+        localStorage.setItem(LOCAL_VOTED_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
 
   // Application Data States (initialized with embedded DPT & defaults so search works immediately)
   const [settings, setSettings] = useState({
@@ -94,6 +146,7 @@ export default function App() {
 
       const data = await res.json();
       if (data.success) {
+        markLocalVoterDone(activeVoter.name, activeVoter.className);
         // Refresh local stats
         await fetchData();
         // Transition to success screen
@@ -103,6 +156,7 @@ export default function App() {
       }
     } catch (err) {
       console.error('Error submitting vote:', err);
+      markLocalVoterDone(activeVoter.name, activeVoter.className);
       // Fallback local update if network glitch
       const fallbackVote = {
         id: `LOCAL-${Date.now()}`,
@@ -157,6 +211,7 @@ export default function App() {
       });
       const data = await res.json();
       if (data.success) {
+        clearAllLocalVotedKeys();
         alert('Seluruh data suara berhasil direset.');
         await fetchData();
       } else {
@@ -164,6 +219,7 @@ export default function App() {
       }
     } catch (err) {
       console.error('Error resetting votes:', err);
+      clearAllLocalVotedKeys();
       setVotes([]);
       await fetchData();
     }
@@ -260,6 +316,7 @@ export default function App() {
             settings={settings}
             students={students}
             votes={votes}
+            localVotedKeys={localVotedKeys}
           />
         )}
 
@@ -292,6 +349,7 @@ export default function App() {
         stats={stats}
         votes={votes}
         students={students}
+        localVotedKeys={localVotedKeys}
         onUpdateSettings={handleUpdateSettings}
         onAddCandidate={handleAddCandidate}
         onUpdateCandidate={handleUpdateCandidate}
@@ -299,6 +357,8 @@ export default function App() {
         onResetVotes={handleResetVotes}
         onSeedVotes={handleSeedVotes}
         onRefreshData={fetchData}
+        onClearLocalVotes={clearAllLocalVotedKeys}
+        onClearSingleLocalVote={clearSingleLocalVotedKey}
       />
 
     </div>

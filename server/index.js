@@ -242,12 +242,13 @@ app.post('/api/admin/login', (req, res) => {
 
 // POST Update Settings (e.g. quote, totalDpt, etc.)
 app.post('/api/settings', (req, res) => {
-  const { quote, totalDpt, electionTitle, votingOpen, newPin, quoteDuration } = req.body;
+  const { quote, totalDpt, electionTitle, votingOpen, singleVoteOnly, newPin, quoteDuration } = req.body;
   if (quote !== undefined) db.settings.quote = quote;
   if (quoteDuration !== undefined) db.settings.quoteDuration = Math.max(1, parseInt(quoteDuration, 10) || 3);
   if (totalDpt !== undefined) db.settings.totalDpt = parseInt(totalDpt, 10) || db.settings.totalDpt;
   if (electionTitle !== undefined) db.settings.electionTitle = electionTitle;
   if (votingOpen !== undefined) db.settings.votingOpen = Boolean(votingOpen);
+  if (singleVoteOnly !== undefined) db.settings.singleVoteOnly = Boolean(singleVoteOnly);
   if (newPin && newPin.trim().length >= 4) db.settings.adminPin = newPin.trim();
 
   saveData(db);
@@ -428,17 +429,19 @@ app.post('/api/vote', (req, res) => {
     });
   }
 
-  // 2. Validasi: Tiap pemilih HANYA BISA SEKALI MEMILIH
-  const alreadyVoted = (db.votes || []).some(v =>
-    v.voterName.trim().toLowerCase() === normName &&
-    v.voterClass.trim().toLowerCase() === normClass
-  );
+  // 2. Validasi Default: Tiap pemilih HANYA BISA SEKALI MEMILIH (singleVoteOnly !== false)
+  if (db.settings.singleVoteOnly !== false) {
+    const alreadyVoted = (db.votes || []).some(v =>
+      v.voterName.trim().toLowerCase() === normName &&
+      v.voterClass.trim().toLowerCase() === normClass
+    );
 
-  if (alreadyVoted) {
-    return res.status(400).json({
-      success: false,
-      message: `Pemilih atas nama "${trimmedName}" (${trimmedClass}) sudah menggunakan hak suara sebelumnya dan tidak dapat memilih lagi!`
-    });
+    if (alreadyVoted) {
+      return res.status(400).json({
+        success: false,
+        message: `Pemilih atas nama "${trimmedName}" (${trimmedClass}) sudah menggunakan hak suara sebelumnya dan tidak dapat memilih lagi!`
+      });
+    }
   }
 
   const cid = parseInt(candidateId, 10);

@@ -4,10 +4,11 @@ export const defaultData = {
     subTitle: "Sistem Voting SKANISA",
     schoolName: "SMK Negeri 1 Magelang",
     quote: "Selamat Anda telah berpartisipasi dan mensukseskan program Pemilos SMKN 1 Magelang. Satu suara Anda adalah langkah nyata memajukan almamater SKANISA yang unggul, berkarakter, dan berprestasi!",
-    totalDpt: 1450,
+    totalDpt: 1789,
     quoteDuration: 3,
     adminPin: "admin123",
     votingOpen: true,
+    singleVoteOnly: true,
     academicYear: "2024/2025",
     electionTitle: "Pemilihan Ketua OSIS"
   },
