@@ -85,21 +85,21 @@ export default function VotingScreen({
         {/* Center Official Title */}
         <div className="text-center flex-1 px-2 min-w-0">
           <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-            <span className={`px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider border ${
+            <span className={`px-2.5 py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider border ${
               isMpkStage
-                ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
-                : 'bg-amber-500/20 text-amber-300 border-amber-400/50'
+                ? 'bg-sky-950/90 text-sky-300 border-sky-400/60'
+                : 'bg-amber-950/90 text-amber-300 border-amber-400/60'
             }`}>
               {mpkCandidates.length > 0 ? (isMpkStage ? 'Tahap 2 dari 2' : 'Tahap 1 dari 2') : 'Surat Suara'}
             </span>
-            <h1 className={`text-sm sm:text-lg lg:text-2xl font-black uppercase tracking-wider font-serif leading-none ${
+            <h1 className={`px-3.5 sm:px-5 py-1 sm:py-1.5 rounded-xl text-xs sm:text-base lg:text-xl font-black uppercase tracking-wider font-serif leading-none border-2 ${
               isMpkStage
-                ? 'text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-200 to-teal-300'
-                : 'gold-gradient-text'
+                ? 'bg-gradient-to-r from-sky-400 via-cyan-300 to-teal-300 text-slate-950 border-cyan-100/80 shadow-[0_0_24px_rgba(56,189,248,0.5)]'
+                : 'bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-300 text-slate-950 border-amber-100/80 shadow-[0_0_24px_rgba(245,158,11,0.5)]'
             }`}>
               {isMpkStage ? 'PEMILIHAN KETUA MPK' : 'PEMILIHAN KETUA OSIS'}
             </h1>
-            <span className="hidden md:inline px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[9px] font-bold">
+            <span className="hidden md:inline px-2 py-1 rounded-lg bg-slate-800/90 text-slate-200 border border-slate-600/80 text-[9px] font-bold">
               SMKN 1 MAGELANG
             </span>
           </div>
