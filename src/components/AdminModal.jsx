@@ -80,6 +80,7 @@ export default function AdminModal({
   const [candidateSubTab, setCandidateSubTab] = useState('osis'); // 'osis' | 'mpk'
   const [isCandidateModalOpen, setIsCandidateModalOpen] = useState(false);
   const [editingCandidate, setEditingCandidate] = useState(null); // null = Add, object = Edit
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [candidateForm, setCandidateForm] = useState({
     name: '',
     className: '',
@@ -283,8 +284,6 @@ export default function AdminModal({
   };
 
   // Photo upload (supports server upload + client image resize fallback)
-  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
-
   const readFileAsCompressedDataUrl = (file) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
