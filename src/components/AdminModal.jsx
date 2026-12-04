@@ -126,7 +126,7 @@ export default function AdminModal({
     let localCustomPin = '';
     try {
       localCustomPin = localStorage.getItem('si_voska_admin_pin') || '';
-    } catch {}
+    } catch { }
 
     setIsLoggingIn(true);
     setPinError('');
@@ -789,9 +789,8 @@ export default function AdminModal({
                                     />
                                   </div>
                                   <div className="flex-1 min-w-0">
-                                    <span className={`inline-block px-1.5 py-0.5 text-[10px] font-bold rounded ${
-                                      section.key === 'mpk' ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'
-                                    }`}>
+                                    <span className={`inline-block px-1.5 py-0.5 text-[10px] font-bold rounded ${section.key === 'mpk' ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'
+                                      }`}>
                                       No. {c.number}
                                     </span>
                                     <h5 className="font-bold text-white text-xs truncate">
@@ -855,11 +854,10 @@ export default function AdminModal({
                       <button
                         type="button"
                         onClick={() => setCandidateSubTab('osis')}
-                        className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                          candidateSubTab === 'osis'
+                        className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${candidateSubTab === 'osis'
                             ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
                             : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
-                        }`}
+                          }`}
                       >
                         <Award className="w-4 h-4" />
                         <span>Calon Ketua OSIS ({candidates.length})</span>
@@ -868,11 +866,10 @@ export default function AdminModal({
                       <button
                         type="button"
                         onClick={() => setCandidateSubTab('mpk')}
-                        className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                          candidateSubTab === 'mpk'
+                        className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${candidateSubTab === 'mpk'
                             ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm'
                             : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
-                        }`}
+                          }`}
                       >
                         <Award className="w-4 h-4" />
                         <span>Calon Ketua MPK ({mpkCandidates.length})</span>
@@ -882,11 +879,10 @@ export default function AdminModal({
                     <button
                       type="button"
                       onClick={() => handleOpenAddCandidate(candidateSubTab)}
-                      className={`px-4 py-2 rounded-xl text-slate-950 font-extrabold text-xs uppercase tracking-wider flex items-center space-x-2 transition-all ${
-                        candidateSubTab === 'mpk'
+                      className={`px-4 py-2 rounded-xl text-slate-950 font-extrabold text-xs uppercase tracking-wider flex items-center space-x-2 transition-all ${candidateSubTab === 'mpk'
                           ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-glow-blue'
                           : 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 shadow-glow-gold'
-                      }`}
+                        }`}
                     >
                       <Plus className="w-4 h-4" />
                       <span>Tambah {activeCandidateLabel}</span>
@@ -919,19 +915,17 @@ export default function AdminModal({
                                 alt={c.name}
                                 className="w-full h-full object-contain"
                               />
-                              <div className={`absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 border text-[9px] font-black ${
-                                candidateSubTab === 'mpk' ? 'border-sky-500/40 text-sky-300' : 'border-amber-500/40 text-amber-300'
-                              }`}>
+                              <div className={`absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 border text-[9px] font-black ${candidateSubTab === 'mpk' ? 'border-sky-500/40 text-sky-300' : 'border-amber-500/40 text-amber-300'
+                                }`}>
                                 {c.number}
                               </div>
                             </div>
 
                             <div className="flex-1 min-w-0">
-                              <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border mb-1 ${
-                                candidateSubTab === 'mpk'
+                              <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border mb-1 ${candidateSubTab === 'mpk'
                                   ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
                                   : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                              }`}>
+                                }`}>
                                 {activeCandidateLabel} No. {c.number}
                               </span>
                               <h5 className="font-bold text-white text-sm truncate">
@@ -981,11 +975,10 @@ export default function AdminModal({
                       <button
                         type="button"
                         onClick={() => { setVoterSubTab('dpt'); setStudentPage(1); }}
-                        className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                          voterSubTab === 'dpt'
+                        className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${voterSubTab === 'dpt'
                             ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
                             : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
-                        }`}
+                          }`}
                       >
                         <Users className="w-3.5 h-3.5" />
                         <span>Daftar Pemilih Tetap (DPT) ({totalDptCount})</span>
@@ -994,11 +987,10 @@ export default function AdminModal({
                       <button
                         type="button"
                         onClick={() => setVoterSubTab('votes')}
-                        className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                          voterSubTab === 'votes'
+                        className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${voterSubTab === 'votes'
                             ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm'
                             : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
-                        }`}
+                          }`}
                       >
                         <BarChart3 className="w-3.5 h-3.5" />
                         <span>Log Suara Masuk ({votes.length})</span>
@@ -1007,11 +999,10 @@ export default function AdminModal({
                       <button
                         type="button"
                         onClick={() => setVoterSubTab('reset')}
-                        className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                          voterSubTab === 'reset'
+                        className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${voterSubTab === 'reset'
                             ? 'bg-rose-500/25 text-rose-300 border border-rose-500/50 shadow-sm'
                             : 'bg-slate-800/60 text-slate-400 hover:text-rose-300 border border-slate-700/60'
-                        }`}
+                          }`}
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-rose-400" />
                         <span>Reset / Voting Ulang</span>
