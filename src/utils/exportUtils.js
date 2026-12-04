@@ -197,11 +197,11 @@ export function exportVotesToExcel(votes, stats, settings) {
     ['Total Belum / Tidak Memilih (Abstain)', stats.totalAbstain, 'Siswa', `${(100 - parseFloat(stats.turnoutPercentage || 0)).toFixed(1)}%`],
     ['Tingkat Partisipasi Pemilih', `${stats.turnoutPercentage}%`, 'Luber Jurdil'],
     [],
-    ['PEROLEHAN SUARA KE-4 KANDIDAT KETUA OSIS', '', '', '', ''],
+    ['PEROLEHAN SUARA KANDIDAT KETUA OSIS', '', '', '', '', ''],
     ['Nomor Urut', 'Nama Calon Ketua OSIS', 'Kelas', 'Jumlah Suara', 'Persentase (%)', 'Diagram Visual']
   ];
 
-  stats.candidateStats.forEach(c => {
+  (stats.candidateStats || []).forEach(c => {
     summaryData.push([
       c.number,
       c.name,
@@ -211,6 +211,22 @@ export function exportVotesToExcel(votes, stats, settings) {
       generateMeterBar(c.percentage, 15)
     ]);
   });
+
+  if (Array.isArray(stats.mpkCandidateStats) && stats.mpkCandidateStats.length > 0) {
+    summaryData.push([]);
+    summaryData.push(['PEROLEHAN SUARA KANDIDAT KETUA MPK', '', '', '', '', '']);
+    summaryData.push(['Nomor Urut', 'Nama Calon Ketua MPK', 'Kelas', 'Jumlah Suara', 'Persentase (%)', 'Diagram Visual']);
+    stats.mpkCandidateStats.forEach(c => {
+      summaryData.push([
+        c.number,
+        c.name,
+        c.className,
+        c.count,
+        `${c.percentage}%`,
+        generateMeterBar(c.percentage, 15)
+      ]);
+    });
+  }
 
   const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
 
@@ -230,7 +246,7 @@ export function exportVotesToExcel(votes, stats, settings) {
     ['DAFTAR PEMILIH & PILIHAN SUARA - PEMILOS SMKN 1 MAGELANG'],
     [`Total Pemilih Tercatat: ${votes.length} Siswa`],
     [],
-    ['No.', 'Waktu Memilih (WIB)', 'Nama Pemilih', 'Kelas', 'No. Pilihan', 'Kandidat Terpilih']
+    ['No.', 'Waktu Memilih (WIB)', 'Nama Pemilih', 'Kelas', 'Pilihan Ketua OSIS', 'Pilihan Ketua MPK']
   ];
 
   votes.forEach((v, index) => {
@@ -239,8 +255,8 @@ export function exportVotesToExcel(votes, stats, settings) {
       formatIndonesianDate(v.timestamp),
       v.voterName,
       v.voterClass,
-      v.candidateNumber,
-      v.candidateName
+      v.candidateNumber ? `No. ${v.candidateNumber} - ${v.candidateName}` : '-',
+      v.mpkCandidateNumber ? `No. ${v.mpkCandidateNumber} - ${v.mpkCandidateName}` : '-'
     ]);
   });
 
@@ -250,7 +266,7 @@ export function exportVotesToExcel(votes, stats, settings) {
     { wch: 28 },
     { wch: 32 },
     { wch: 18 },
-    { wch: 14 },
+    { wch: 35 },
     { wch: 35 }
   ];
 

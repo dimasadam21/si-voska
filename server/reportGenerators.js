@@ -143,7 +143,7 @@ export function generateExcelBuffer(votes, db) {
     ['Total Belum / Tidak Memilih (Abstain)', totalAbstain, 'Siswa', `${(100 - parseFloat(turnoutPercentage || 0)).toFixed(1)}%`],
     ['Tingkat Partisipasi Pemilih', `${turnoutPercentage}%`, 'Luber Jurdil'],
     [],
-    ['PEROLEHAN SUARA KE-4 KANDIDAT KETUA OSIS', '', '', '', ''],
+    ['PEROLEHAN SUARA KANDIDAT KETUA OSIS', '', '', '', '', ''],
     ['Nomor Urut', 'Nama Calon Ketua OSIS', 'Kelas', 'Jumlah Suara', 'Persentase (%)', 'Diagram Visual']
   ];
 
@@ -159,6 +159,25 @@ export function generateExcelBuffer(votes, db) {
       generateMeterBar(pct, 15)
     ]);
   });
+
+  if (Array.isArray(db.mpkCandidates) && db.mpkCandidates.length > 0) {
+    const mpkTotal = votes.filter(v => v.mpkCandidateId !== undefined && v.mpkCandidateId !== null).length;
+    summaryData.push([]);
+    summaryData.push(['PEROLEHAN SUARA KANDIDAT KETUA MPK', '', '', '', '', '']);
+    summaryData.push(['Nomor Urut', 'Nama Calon Ketua MPK', 'Kelas', 'Jumlah Suara', 'Persentase (%)', 'Diagram Visual']);
+    db.mpkCandidates.forEach(c => {
+      const count = votes.filter(v => v.mpkCandidateId === c.id).length;
+      const pct = mpkTotal > 0 ? ((count / mpkTotal) * 100).toFixed(1) : '0.0';
+      summaryData.push([
+        c.number,
+        c.name,
+        c.className,
+        count,
+        `${pct}%`,
+        generateMeterBar(pct, 15)
+      ]);
+    });
+  }
 
   const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
   wsSummary['!cols'] = [
@@ -176,7 +195,7 @@ export function generateExcelBuffer(votes, db) {
     ['DAFTAR NAMA DAN KELAS PEMILIH - PEMILOS SMKN 1 MAGELANG'],
     [`Total Pemilih Tercatat: ${votes.length} Siswa`],
     [],
-    ['No.', 'Waktu Memilih (WIB)', 'Nama Pemilih', 'Kelas', 'No. Pilihan', 'Kandidat Terpilih']
+    ['No.', 'Waktu Memilih (WIB)', 'Nama Pemilih', 'Kelas', 'Pilihan Ketua OSIS', 'Pilihan Ketua MPK']
   ];
 
   votes.forEach((v, index) => {
@@ -185,8 +204,8 @@ export function generateExcelBuffer(votes, db) {
       new Date(v.timestamp).toLocaleString('id-ID') + ' WIB',
       v.voterName,
       v.voterClass,
-      v.candidateNumber,
-      v.candidateName
+      v.candidateNumber ? `No. ${v.candidateNumber} - ${v.candidateName}` : '-',
+      v.mpkCandidateNumber ? `No. ${v.mpkCandidateNumber} - ${v.mpkCandidateName}` : '-'
     ]);
   });
 
@@ -196,7 +215,7 @@ export function generateExcelBuffer(votes, db) {
     { wch: 28 },
     { wch: 32 },
     { wch: 18 },
-    { wch: 14 },
+    { wch: 35 },
     { wch: 35 }
   ];
   XLSX.utils.book_append_sheet(wb, wsVoters, 'Data_Nama_dan_Kelas_Pemilih');
