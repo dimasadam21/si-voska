@@ -283,15 +283,43 @@ export default function AdminModal({
     }
   };
 
-  // Photo upload
+  // Photo upload (supports server upload + client image resize fallback)
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
+  const readFileAsCompressedDataUrl = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 480;
+        const maxH = 560;
+        const ratio = Math.min(maxW / img.width, maxH / img.height, 1);
+        const w = Math.round(img.width * ratio);
+        const h = Math.round(img.height * ratio);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+        resolve(canvas.toDataURL(outputType, 0.85));
+      };
+      img.onerror = () => resolve(reader.result);
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
 
-    const formData = new FormData();
-    formData.append('photo', file);
-
+    setIsUploadingPhoto(true);
     try {
+      const formData = new FormData();
+      formData.append('photo', file);
       const res = await fetch('/api/upload-photo', {
         method: 'POST',
         body: formData
@@ -299,13 +327,23 @@ export default function AdminModal({
       const data = await res.json();
       if (data.success && data.fileUrl) {
         setCandidateForm(prev => ({ ...prev, photo: data.fileUrl }));
-        alert('Foto berhasil diunggah!');
+        showFeedback('Foto calon berhasil diperbarui! Klik Simpan untuk menerapkan.');
       } else {
-        alert(data.message || 'Gagal mengunggah foto');
+        const compressed = await readFileAsCompressedDataUrl(file);
+        setCandidateForm(prev => ({ ...prev, photo: compressed }));
+        showFeedback('Foto calon berhasil dimuat! Klik Simpan untuk menerapkan.');
       }
     } catch (err) {
-      console.error('Error uploading photo:', err);
-      alert('Terjadi kesalahan saat mengunggah foto.');
+      console.warn('Upload fallback to local image:', err);
+      try {
+        const compressed = await readFileAsCompressedDataUrl(file);
+        setCandidateForm(prev => ({ ...prev, photo: compressed }));
+        showFeedback('Foto calon berhasil dimuat! Klik Simpan untuk menerapkan.');
+      } catch {
+        alert('Terjadi kesalahan saat memproses foto.');
+      }
+    } finally {
+      setIsUploadingPhoto(false);
     }
   };
 
@@ -1836,46 +1874,44 @@ export default function AdminModal({
                 />
               </div>
 
-              {/* Foto Calon: Pilih Avatar atau Upload */}
+              {/* Foto Calon: Hanya tampilkan foto calon yang dipilih + tombol upload */}
               <div>
-                <label className="block text-xs font-bold text-slate-200 mb-1.5 flex items-center justify-between">
-                  <span>Foto / Avatar Calon</span>
-                  <label className="cursor-pointer text-amber-400 hover:text-amber-300 text-[11px] font-bold flex items-center space-x-1">
-                    <Upload className="w-3 h-3" />
-                    <span>Upload Foto Sendiri</span>
-                    <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
-                  </label>
+                <label className="block text-xs font-bold text-slate-200 mb-2">
+                  Foto {activeCandidateLabel} {editingCandidate ? `No. ${editingCandidate.number}` : ''}
                 </label>
 
-                <div className={`grid ${activePresetPhotos.length > 4 ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-4'} gap-2 mb-2`}>
-                  {activePresetPhotos.map((p, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setCandidateForm({ ...candidateForm, photo: p.url })}
-                      className={`p-1.5 rounded-xl border flex flex-col items-center justify-center transition-all ${candidateForm.photo === p.url
-                        ? 'border-amber-400 bg-amber-500/20 shadow-glow-gold'
-                        : 'border-slate-700 bg-slate-900/60 hover:border-slate-500'
-                        }`}
-                    >
-                      <div className="w-10 h-12 overflow-hidden rounded-lg bg-slate-800 mb-1">
-                        <img src={p.url} alt={p.label} className="w-full h-full object-contain" />
-                      </div>
-                      <span className="text-[9px] text-slate-300 truncate w-full text-center">
-                        {candidateSubTab === 'mpk' ? `MPK ${idx + 1}` : `Avatar ${idx + 1}`}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Preview current selected photo */}
-                <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 flex items-center space-x-3">
-                  <div className="w-10 h-12 rounded-lg bg-slate-800 overflow-hidden flex-shrink-0">
-                    <img src={candidateForm.photo} alt="Preview" className="w-full h-full object-contain" />
+                <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700/80 flex items-center space-x-4">
+                  <div className={`w-20 h-24 rounded-xl bg-slate-800 overflow-hidden flex-shrink-0 border-2 p-1 ${
+                    candidateSubTab === 'mpk' ? 'border-sky-400/60' : 'border-amber-400/60'
+                  }`}>
+                    <img
+                      src={candidateForm.photo}
+                      alt={candidateForm.name || 'Foto Calon'}
+                      className="w-full h-full object-contain"
+                    />
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] text-slate-400">File Foto Aktif:</p>
-                    <p className="text-xs text-amber-300 font-mono truncate">{candidateForm.photo}</p>
+
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <div>
+                      <p className="text-xs font-bold text-white truncate">
+                        {candidateForm.name || activeCandidateLabel}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Unggah foto resmi calon (JPG, PNG, WebP) untuk ditampilkan di bilik suara.
+                      </p>
+                    </div>
+
+                    <label className={`inline-flex items-center space-x-2 px-3.5 py-2 rounded-xl font-bold text-xs cursor-pointer transition-all shadow-md ${
+                      isUploadingPhoto ? 'opacity-60 pointer-events-none' : ''
+                    } ${
+                      candidateSubTab === 'mpk'
+                        ? 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                        : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                    }`}>
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{isUploadingPhoto ? 'Mengunggah Foto...' : 'Upload Foto Calon'}</span>
+                      <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                    </label>
                   </div>
                 </div>
               </div>

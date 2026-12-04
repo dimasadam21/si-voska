@@ -17,12 +17,12 @@ const PORT = process.env.PORT || 5000;
 const IS_VERCEL = !!process.env.VERCEL;
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 
 // Setup static file serving (use /tmp on Vercel read-only filesystem)
 const uploadsDir = IS_VERCEL ? '/tmp/uploads' : path.join(projectRoot, 'public', 'uploads');
 try {
-  if (!fs.existsSync(uploadsDir)) {
+  if (!IS_VERCEL && !fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
 } catch (err) {
@@ -33,16 +33,18 @@ if (!IS_VERCEL) {
   app.use(express.static(path.join(projectRoot, 'public')));
 }
 
-// Configure Multer for custom candidate photo uploads
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadsDir),
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname);
-    cb(null, 'candidate-' + uniqueSuffix + ext);
-  }
-});
-const upload = multer({ storage });
+// Configure Multer for custom candidate photo uploads (memory on Vercel, disk locally)
+const storage = IS_VERCEL
+  ? multer.memoryStorage()
+  : multer.diskStorage({
+      destination: (req, file, cb) => cb(null, uploadsDir),
+      filename: (req, file, cb) => {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+        const ext = path.extname(file.originalname);
+        cb(null, 'candidate-' + uniqueSuffix + ext);
+      }
+    });
+const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 } });
 
 // Database File Persistence
 const VERCEL_TMP_FILE = '/tmp/data.json';
@@ -359,9 +361,24 @@ registerCandidateRoutes('/api/mpk-candidates', 'mpkCandidates', 'Calon Ketua MPK
 ]);
 
 // POST Upload Candidate Photo
-app.post('/api/upload-photo', upload.single('photo'), (req, res) => {
+app.post('/api/upload-photo', upload.single('photo'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: 'Tidak ada file yang diunggah' });
+  }
+  if (IS_VERCEL && req.file.buffer) {
+    try {
+      const { default: sharp } = await import('sharp');
+      const resized = await sharp(req.file.buffer)
+        .resize(480, 560, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 85 })
+        .toBuffer();
+      const dataUrl = `data:image/webp;base64,${resized.toString('base64')}`;
+      return res.json({ success: true, fileUrl: dataUrl });
+    } catch {
+      const mime = req.file.mimetype || 'image/png';
+      const dataUrl = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
+      return res.json({ success: true, fileUrl: dataUrl });
+    }
   }
   const fileUrl = `/uploads/${req.file.filename}`;
   res.json({ success: true, fileUrl });
