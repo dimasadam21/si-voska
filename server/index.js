@@ -570,7 +570,9 @@ app.post('/api/seed-sample-votes', (req, res) => {
   ];
 
   sampleNames.forEach((name, i) => {
-    const candidate = db.candidates[i % 4];
+    const candidate = db.candidates[i % db.candidates.length];
+    const mpkList = db.mpkCandidates || [];
+    const mpkCandidate = mpkList.length > 0 ? mpkList[i % mpkList.length] : null;
     db.votes.push({
       id: `SKN-SAMPLE-${Date.now()}-${i}`,
       timestamp: new Date(Date.now() - (sampleNames.length - i) * 60000).toISOString(),
@@ -579,7 +581,13 @@ app.post('/api/seed-sample-votes', (req, res) => {
       candidateId: candidate.id,
       candidateNumber: candidate.number,
       candidateName: candidate.name,
-      candidateClass: candidate.className
+      candidateClass: candidate.className,
+      ...(mpkCandidate ? {
+        mpkCandidateId: mpkCandidate.id,
+        mpkCandidateNumber: mpkCandidate.number,
+        mpkCandidateName: mpkCandidate.name,
+        mpkCandidateClass: mpkCandidate.className
+      } : {})
     });
   });
 
