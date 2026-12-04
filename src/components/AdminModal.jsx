@@ -155,7 +155,7 @@ export default function AdminModal({
       const data = await res.json();
 
       if (data.success) {
-        // On Vercel serverless cold-start, if user already changed PIN locally, block stale default 'admin123'
+        // On Vercel serverless cold-start, if user already changed PIN locally, block stale default PIN
         if (data.isServerless && localCustomPin && enteredPin !== localCustomPin) {
           setPinError('Kata sandi / PIN Admin salah. Gunakan kata sandi baru yang telah disimpan.');
         } else {
@@ -171,7 +171,7 @@ export default function AdminModal({
       }
     } catch {
       // Offline / network fallback check
-      const fallbackPin = localCustomPin || settings?.adminPin || 'admin123';
+      const fallbackPin = localCustomPin || settings?.adminPin || 'qulyani';
       if (enteredPin === fallbackPin) {
         applyAuthenticatedState();
       } else {
@@ -592,7 +592,7 @@ export default function AdminModal({
                   type="password"
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
-                  placeholder="Masukkan PIN Admin (default: admin123)"
+                  placeholder="Masukkan PIN Admin"
                   className="w-full px-4 py-3 bg-slate-900 border border-slate-700 rounded-xl text-center text-sm text-white placeholder-slate-500 tracking-wider focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20"
                   autoFocus
                 />
@@ -1448,7 +1448,7 @@ export default function AdminModal({
                             </label>
                             <input
                               type="password"
-                              placeholder="PIN Admin (Default: admin123)"
+                              placeholder="Masukkan PIN Admin"
                               value={resetPinInput}
                               onChange={(e) => setResetPinInput(e.target.value)}
                               className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-400 font-mono"

@@ -237,7 +237,7 @@ app.delete('/api/students/:id', (req, res) => {
 // POST Verify Admin PIN
 app.post('/api/admin/login', (req, res) => {
   const { pin } = req.body;
-  if (String(pin || '').trim() === String(db.settings.adminPin || 'admin123').trim()) {
+  if (String(pin || '').trim() === String(db.settings.adminPin || 'qulyani').trim()) {
     res.json({ success: true, token: 'authenticated-skanisa-admin', isServerless: IS_VERCEL });
   } else {
     res.status(401).json({ success: false, message: 'PIN Admin tidak valid', isServerless: IS_VERCEL });
