@@ -247,6 +247,19 @@ export async function generateWordBuffer(votes, db) {
   const sortedCandidates = [...candidateStats].sort((a, b) => b.count - a.count);
   const winner = sortedCandidates[0] || null;
 
+  const mpkVotesCount = votes.filter(v => v.mpkCandidateId !== undefined && v.mpkCandidateId !== null).length;
+  const mpkCandidateStats = (db.mpkCandidates || []).map(candidate => {
+    const count = votes.filter(v => v.mpkCandidateId === candidate.id).length;
+    const percentage = mpkVotesCount > 0 ? ((count / mpkVotesCount) * 100).toFixed(1) : '0.0';
+    return {
+      ...candidate,
+      count,
+      percentage: parseFloat(percentage)
+    };
+  });
+  const sortedMpkCandidates = [...mpkCandidateStats].sort((a, b) => b.count - a.count);
+  const mpkWinner = sortedMpkCandidates[0] || null;
+
   // Generate chart image buffer
   const chartImageBuffer = await generateChartImageBuffer(sortedCandidates, totalVotes);
 
@@ -417,7 +430,46 @@ export async function generateWordBuffer(votes, db) {
     })
   );
 
-  // III. PENETAPAN KETUA OSIS TERPILIH (PADAT & JELAS)
+  if (sortedMpkCandidates.length > 0) {
+    docChildren.push(
+      new Paragraph({
+        spacing: { before: 160, after: 80 },
+        children: [
+          new TextRun({ text: "Tabel Rekapitulasi Perolehan Suara Calon Ketua MPK:", font: "Times New Roman", size: 20, bold: true, italics: true })
+        ]
+      }),
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: [
+          new TableRow({
+            children: [
+              createHeaderCell("No.", 6),
+              createHeaderCell("Nomor & Nama Calon Ketua MPK", 34),
+              createHeaderCell("Kelas", 16),
+              createHeaderCell("Diagram Batang Visual", 24),
+              createHeaderCell("Suara", 10),
+              createHeaderCell("%", 10)
+            ]
+          }),
+          ...sortedMpkCandidates.map((c, i) => {
+            const isWinner = i === 0 && c.count > 0;
+            return new TableRow({
+              children: [
+                createCell(`${i + 1}.`, AlignmentType.CENTER),
+                createCell(`No. ${c.number} - ${c.name}`, AlignmentType.LEFT, isWinner),
+                createCell(c.className, AlignmentType.LEFT),
+                createCell(`${generateMeterBar(c.percentage, 12)}`, AlignmentType.CENTER, true),
+                createCell(`${c.count}`, AlignmentType.CENTER, isWinner),
+                createCell(`${c.percentage}%`, AlignmentType.CENTER, true)
+              ]
+            });
+          })
+        ]
+      })
+    );
+  }
+
+  // III. PENETAPAN KETUA OSIS & KETUA MPK TERPILIH (PADAT & JELAS)
   docChildren.push(
     new Paragraph({
       spacing: { before: 200, after: 80 },
@@ -462,7 +514,15 @@ export async function generateWordBuffer(votes, db) {
             createHighlightCell("Keputusan Akhir", 30),
             createHighlightValue(`Dinyatakan RESMI sebagai KETUA OSIS SMK NEGERI 1 MAGELANG PERIODE ${db.settings?.academicYear || '2024/2025'}.`, 70, true)
           ]
-        })
+        }),
+        ...(sortedMpkCandidates.length > 0 ? [
+          new TableRow({
+            children: [
+              createHighlightCell("Nama Ketua MPK Terpilih", 30),
+              createHighlightValue(mpkWinner ? `${mpkWinner.name} (No. ${mpkWinner.number} • ${mpkWinner.count} Suara / ${mpkWinner.percentage}%)` : "-", 70, true)
+            ]
+          })
+        ] : [])
       ]
     }),
 
