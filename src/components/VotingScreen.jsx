@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Info, AlertTriangle, ArrowLeft, ShieldCheck, UserCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Check, AlertTriangle, ArrowLeft, ShieldCheck, UserCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 export default function VotingScreen({
   voter,
@@ -13,7 +13,6 @@ export default function VotingScreen({
   const [selectedOsisCandidate, setSelectedOsisCandidate] = useState(null);
   const [pendingCandidate, setPendingCandidate] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [inspectCandidate, setInspectCandidate] = useState(null);
 
   const isMpkStage = votingStage === 'mpk';
   const activeCandidates = isMpkStage ? mpkCandidates : candidates;
@@ -32,7 +31,6 @@ export default function VotingScreen({
         setSelectedOsisCandidate(pendingCandidate);
         setShowConfirmModal(false);
         setPendingCandidate(null);
-        setInspectCandidate(null);
         setVotingStage('mpk');
         return;
       }
@@ -50,7 +48,6 @@ export default function VotingScreen({
       setVotingStage('osis');
       setPendingCandidate(null);
       setShowConfirmModal(false);
-      setInspectCandidate(null);
     } else {
       onBackToWelcome();
     }
@@ -146,7 +143,7 @@ export default function VotingScreen({
                 : 'border-slate-700/70 hover:border-amber-400/80'
             }`}
           >
-            {/* Top row: Number Badge & Visi/Misi */}
+            {/* Top row: Number Badge */}
             <div className="flex items-center justify-between mb-1">
               <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg p-0.5 flex items-center justify-center ${
                 isMpkStage
@@ -157,16 +154,9 @@ export default function VotingScreen({
                   {candidate.number}
                 </span>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setInspectCandidate(candidate)}
-                className="flex items-center space-x-1 text-[10px] font-semibold text-sky-400 hover:text-sky-300 bg-sky-950/50 hover:bg-sky-900/60 border border-sky-500/30 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg transition-all"
-                title="Lihat Visi dan Misi"
-              >
-                <Info className="w-3 h-3" />
-                <span>Visi & Misi</span>
-              </button>
+              <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                {isMpkStage ? 'Ketua MPK' : 'Ketua OSIS'}
+              </span>
             </div>
 
             {/* Candidate Photo Frame */}
@@ -225,98 +215,6 @@ export default function VotingScreen({
           Si Voska • {isMpkStage ? 'Pemilihan Ketua MPK' : 'Pemilihan Ketua OSIS'} • SMK Negeri 1 Magelang • Luber Jurdil
         </span>
       </div>
-
-      {/* ================= MODAL DETAIL VISI & MISI ================= */}
-      {inspectCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in">
-          <div className="relative w-full max-w-lg glass-panel rounded-3xl p-6 sm:p-7 border border-sky-500/40 shadow-2xl max-h-[88vh] overflow-y-auto">
-
-            {/* Header Modal */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-700/60 mb-4">
-              <div className="flex items-center space-x-3">
-                <div className={`w-10 h-10 rounded-xl border flex items-center justify-center font-serif font-black text-lg ${
-                  isMpkStage
-                    ? 'bg-sky-500/20 border-sky-500/40 text-sky-300'
-                    : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                }`}>
-                  {inspectCandidate.number}
-                </div>
-                <div>
-                  <span className={`text-[10px] font-bold uppercase tracking-wider ${isMpkStage ? 'text-sky-400' : 'text-amber-400'}`}>
-                    {isMpkStage ? 'Calon Ketua MPK' : 'Calon Ketua OSIS'}
-                  </span>
-                  <h4 className="font-bold text-white text-base">
-                    {inspectCandidate.name}
-                  </h4>
-                  <p className="text-xs text-sky-400 font-medium">
-                    {inspectCandidate.className}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setInspectCandidate(null)}
-                className="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Visi */}
-            <div className="mb-4">
-              <h5 className="text-xs font-bold uppercase tracking-wider text-amber-400 mb-1.5">
-                Visi {isMpkStage ? 'Calon Ketua MPK' : 'Calon Ketua OSIS'}
-              </h5>
-              <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 text-xs sm:text-sm text-slate-200 leading-relaxed font-serif italic">
-                "{inspectCandidate.vision}"
-              </div>
-            </div>
-
-            {/* Misi */}
-            <div className="mb-5">
-              <h5 className="text-xs font-bold uppercase tracking-wider text-sky-400 mb-1.5">
-                Misi & Program Kerja
-              </h5>
-              <ul className="space-y-2">
-                {(inspectCandidate.mission || []).map((item, idx) => (
-                  <li key={idx} className="flex items-start space-x-2 text-xs text-slate-300">
-                    <span className="flex-shrink-0 w-4 h-4 rounded-full bg-sky-950 border border-sky-500/40 flex items-center justify-center text-[10px] font-bold text-sky-300 mt-0.5">
-                      {idx + 1}
-                    </span>
-                    <span className="leading-relaxed">{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Action inside modal */}
-            <div className="flex items-center space-x-3 pt-1">
-              <button
-                type="button"
-                onClick={() => setInspectCandidate(null)}
-                className="w-1/2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-all"
-              >
-                Tutup
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const target = inspectCandidate;
-                  setInspectCandidate(null);
-                  handleSelectCandidate(target);
-                }}
-                className={`w-1/2 py-2.5 rounded-xl text-slate-950 text-xs font-extrabold tracking-wide uppercase transition-all ${
-                  isMpkStage
-                    ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-glow-blue'
-                    : 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 shadow-glow-gold'
-                }`}
-              >
-                PILIH NO. {inspectCandidate.number}
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
 
       {/* ================= MODAL KONFIRMASI PILIHAN ================= */}
       {showConfirmModal && pendingCandidate && (

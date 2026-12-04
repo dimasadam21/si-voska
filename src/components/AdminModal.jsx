@@ -83,9 +83,6 @@ export default function AdminModal({
   const [candidateForm, setCandidateForm] = useState({
     name: '',
     className: '',
-    motto: '',
-    vision: '',
-    mission: '',
     photo: '/assets/images/candidate-1.svg',
     color: '#0284c7'
   });
@@ -212,9 +209,6 @@ export default function AdminModal({
     setCandidateForm({
       name: '',
       className: '',
-      motto: '',
-      vision: '',
-      mission: '1. Meningkatkan kegiatan kesiswaan yang inovatif.\n2. Menjalin sinergi dan solidaritas antarjurusan di SKANISA.',
       photo: presets[list.length % presets.length].url,
       color: targetType === 'mpk' ? '#0284c7' : '#f59e0b'
     });
@@ -228,9 +222,6 @@ export default function AdminModal({
     setCandidateForm({
       name: c.name,
       className: c.className,
-      motto: c.motto || '',
-      vision: c.vision || '',
-      mission: Array.isArray(c.mission) ? c.mission.join('\n') : (c.mission || ''),
       photo: c.photo || (targetType === 'mpk' ? '/assets/images/mpk-1.svg' : '/assets/images/candidate-1.svg'),
       color: c.color || '#0284c7'
     });
@@ -245,17 +236,9 @@ export default function AdminModal({
       return;
     }
 
-    const missionArray = candidateForm.mission
-      .split('\n')
-      .map(m => m.trim().replace(/^\d+[\.\)]\s*/, '')) // remove leading 1. or 1)
-      .filter(m => m.length > 0);
-
     const payload = {
       name: candidateForm.name.trim(),
       className: candidateForm.className.trim() || 'XI SMKN 1 Magelang',
-      motto: candidateForm.motto.trim(),
-      vision: candidateForm.vision.trim(),
-      mission: missionArray.length > 0 ? missionArray : ['Mendukung kemajuan dan prestasi siswa SMKN 1 Magelang.'],
       photo: candidateForm.photo,
       color: candidateForm.color
     };
@@ -957,18 +940,7 @@ export default function AdminModal({
                               <p className="text-xs text-sky-400 font-semibold truncate">
                                 {c.className}
                               </p>
-                              {c.motto && (
-                                <p className="text-[11px] text-slate-400 italic line-clamp-1 mt-1">
-                                  "{c.motto}"
-                                </p>
-                              )}
                             </div>
-                          </div>
-
-                          {/* Vision summary */}
-                          <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-[11px] text-slate-300 mb-3">
-                            <strong className="text-amber-400 block mb-0.5">Visi:</strong>
-                            <p className="line-clamp-2 italic">"{c.vision || '-'}"</p>
                           </div>
                         </div>
 
@@ -1870,48 +1842,6 @@ export default function AdminModal({
                   onChange={(e) => setCandidateForm({ ...candidateForm, className: e.target.value })}
                   placeholder="Contoh: XI Rekayasa Perangkat Lunak 1"
                   className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              {/* Motto */}
-              <div>
-                <label className="block text-xs font-bold text-slate-200 mb-1">
-                  Motto / Slogan Calon
-                </label>
-                <input
-                  type="text"
-                  value={candidateForm.motto}
-                  onChange={(e) => setCandidateForm({ ...candidateForm, motto: e.target.value })}
-                  placeholder="Contoh: Inovatif, Berkarakter, Bersinergi untuk SKANISA Juara"
-                  className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              {/* Visi */}
-              <div>
-                <label className="block text-xs font-bold text-slate-200 mb-1">
-                  Visi Calon
-                </label>
-                <textarea
-                  rows="2"
-                  value={candidateForm.vision}
-                  onChange={(e) => setCandidateForm({ ...candidateForm, vision: e.target.value })}
-                  placeholder="Tuliskan visi kepemimpinan calon..."
-                  className="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              {/* Misi */}
-              <div>
-                <label className="block text-xs font-bold text-slate-200 mb-1">
-                  Misi & Program Kerja (Satu baris per poin misi)
-                </label>
-                <textarea
-                  rows="3"
-                  value={candidateForm.mission}
-                  onChange={(e) => setCandidateForm({ ...candidateForm, mission: e.target.value })}
-                  placeholder="Poin misi 1&#10;Poin misi 2&#10;Poin misi 3"
-                  className="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
                 />
               </div>
 
