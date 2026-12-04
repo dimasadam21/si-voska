@@ -103,7 +103,6 @@ export default function AdminModal({
     { label: 'MPK 6 (Putri Cyan)', url: '/assets/images/mpk-6.svg' }
   ];
 
-  const activePresetPhotos = candidateSubTab === 'mpk' ? presetMpkPhotos : presetPhotos;
   const activeCandidateList = candidateSubTab === 'mpk' ? mpkCandidates : candidates;
   const activeCandidateLabel = candidateSubTab === 'mpk' ? 'Calon Ketua MPK' : 'Calon Ketua OSIS';
 
