@@ -21,6 +21,7 @@ export default function AdminModal({
   onClose,
   settings,
   candidates = [],
+  mpkCandidates = [],
   stats,
   votes = [],
   students = [],
@@ -75,7 +76,8 @@ export default function AdminModal({
   const [searchTerm, setSearchTerm] = useState('');
   const [classFilter, setClassFilter] = useState('ALL');
 
-  // Candidate Create/Edit Modal State
+  // Candidate Create/Edit Modal State (supports OSIS & MPK)
+  const [candidateSubTab, setCandidateSubTab] = useState('osis'); // 'osis' | 'mpk'
   const [isCandidateModalOpen, setIsCandidateModalOpen] = useState(false);
   const [editingCandidate, setEditingCandidate] = useState(null); // null = Add, object = Edit
   const [candidateForm, setCandidateForm] = useState({
@@ -94,6 +96,19 @@ export default function AdminModal({
     { label: 'Siswa Putra 2 (Jas Hijau)', url: '/assets/images/candidate-3.svg' },
     { label: 'Siswa Putri 2 (Jas Ungu)', url: '/assets/images/candidate-4.svg' }
   ];
+
+  const presetMpkPhotos = [
+    { label: 'MPK 1 (Putra Kacamata)', url: '/assets/images/mpk-1.svg' },
+    { label: 'MPK 2 (Putri Hijab)', url: '/assets/images/mpk-2.svg' },
+    { label: 'MPK 3 (Putra)', url: '/assets/images/mpk-3.svg' },
+    { label: 'MPK 4 (Putri Hijab Gold)', url: '/assets/images/mpk-4.svg' },
+    { label: 'MPK 5 (Putra Ungu)', url: '/assets/images/mpk-5.svg' },
+    { label: 'MPK 6 (Putri Cyan)', url: '/assets/images/mpk-6.svg' }
+  ];
+
+  const activePresetPhotos = candidateSubTab === 'mpk' ? presetMpkPhotos : presetPhotos;
+  const activeCandidateList = candidateSubTab === 'mpk' ? mpkCandidates : candidates;
+  const activeCandidateLabel = candidateSubTab === 'mpk' ? 'Calon Ketua MPK' : 'Calon Ketua OSIS';
 
   if (!isOpen) return null;
 
@@ -189,22 +204,26 @@ export default function AdminModal({
   };
 
   // Open candidate modal for creating new candidate
-  const handleOpenAddCandidate = () => {
+  const handleOpenAddCandidate = (targetType = candidateSubTab) => {
+    setCandidateSubTab(targetType);
     setEditingCandidate(null);
+    const list = targetType === 'mpk' ? mpkCandidates : candidates;
+    const presets = targetType === 'mpk' ? presetMpkPhotos : presetPhotos;
     setCandidateForm({
       name: '',
       className: '',
       motto: '',
       vision: '',
       mission: '1. Meningkatkan kegiatan kesiswaan yang inovatif.\n2. Menjalin sinergi dan solidaritas antarjurusan di SKANISA.',
-      photo: presetPhotos[(candidates.length) % presetPhotos.length].url,
-      color: '#f59e0b'
+      photo: presets[list.length % presets.length].url,
+      color: targetType === 'mpk' ? '#0284c7' : '#f59e0b'
     });
     setIsCandidateModalOpen(true);
   };
 
   // Open candidate modal for editing
-  const handleOpenEditCandidate = (c) => {
+  const handleOpenEditCandidate = (c, targetType = candidateSubTab) => {
+    setCandidateSubTab(targetType);
     setEditingCandidate(c);
     setCandidateForm({
       name: c.name,
@@ -212,7 +231,7 @@ export default function AdminModal({
       motto: c.motto || '',
       vision: c.vision || '',
       mission: Array.isArray(c.mission) ? c.mission.join('\n') : (c.mission || ''),
-      photo: c.photo || '/assets/images/candidate-1.svg',
+      photo: c.photo || (targetType === 'mpk' ? '/assets/images/mpk-1.svg' : '/assets/images/candidate-1.svg'),
       color: c.color || '#0284c7'
     });
     setIsCandidateModalOpen(true);
@@ -222,7 +241,7 @@ export default function AdminModal({
   const handleSubmitCandidate = async (e) => {
     e.preventDefault();
     if (!candidateForm.name.trim()) {
-      alert('Nama Calon Ketua OSIS wajib diisi!');
+      alert(`Nama ${activeCandidateLabel} wajib diisi!`);
       return;
     }
 
@@ -243,7 +262,7 @@ export default function AdminModal({
 
     if (editingCandidate) {
       // Edit
-      const res = await onUpdateCandidate(editingCandidate.id, payload);
+      const res = await onUpdateCandidate(editingCandidate.id, payload, candidateSubTab);
       if (res?.success) {
         showFeedback(res.message || 'Data calon berhasil diperbarui');
         setIsCandidateModalOpen(false);
@@ -252,9 +271,9 @@ export default function AdminModal({
       }
     } else {
       // Add
-      const res = await onAddCandidate(payload);
+      const res = await onAddCandidate(payload, candidateSubTab);
       if (res?.success) {
-        showFeedback(res.message || 'Calon Ketua OSIS baru berhasil ditambahkan');
+        showFeedback(res.message || `${activeCandidateLabel} baru berhasil ditambahkan`);
         setIsCandidateModalOpen(false);
       } else {
         alert(res?.message || 'Gagal menambahkan calon');
@@ -263,14 +282,16 @@ export default function AdminModal({
   };
 
   // Delete candidate
-  const handleDeleteCandidateClick = async (c) => {
-    if (candidates.length <= 1) {
-      alert('Minimal harus ada 1 calon ketua OSIS dalam sistem.');
+  const handleDeleteCandidateClick = async (c, targetType = candidateSubTab) => {
+    const list = targetType === 'mpk' ? mpkCandidates : candidates;
+    const label = targetType === 'mpk' ? 'calon ketua MPK' : 'calon ketua OSIS';
+    if (list.length <= 1) {
+      alert(`Minimal harus ada 1 ${label} dalam sistem.`);
       return;
     }
 
-    if (window.confirm(`Apakah Anda yakin ingin MENGHAPUS Calon No. ${c.number} (${c.name})?`)) {
-      const res = await onDeleteCandidate(c.id);
+    if (window.confirm(`Apakah Anda yakin ingin MENGHAPUS ${label} No. ${c.number} (${c.name})?`)) {
+      const res = await onDeleteCandidate(c.id, targetType);
       if (res?.success) {
         showFeedback(res.message || 'Calon berhasil dihapus');
       } else {
@@ -607,7 +628,7 @@ export default function AdminModal({
                 <span>Quick Count & Hasil</span>
               </button>
 
-              {/* TAB BARU: KELOLA CALON KETUA OSIS */}
+              {/* TAB BARU: KELOLA CALON KETUA OSIS & MPK */}
               <button
                 onClick={() => setActiveTab('candidates')}
                 className={`flex items-center space-x-2 px-3.5 py-2.5 rounded-t-xl text-xs font-bold border-b-2 transition-all whitespace-nowrap ${activeTab === 'candidates'
@@ -616,7 +637,7 @@ export default function AdminModal({
                   }`}
               >
                 <Award className="w-4 h-4" />
-                <span>Kelola Calon Ketua OSIS ({candidates.length})</span>
+                <span>Kelola Calon ({candidates.length} OSIS • {mpkCandidates.length} MPK)</span>
               </button>
 
               <button
@@ -719,83 +740,108 @@ export default function AdminModal({
                     </div>
                   </div>
 
-                  {/* Candidate Perolehan Suara Cards */}
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <h4 className="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center space-x-2">
-                        <Award className="w-4 h-4" />
-                        <span>Perolehan Suara Calon Ketua OSIS ({candidates.length} Kandidat)</span>
-                      </h4>
-                      <button
-                        onClick={() => setActiveTab('candidates')}
-                        className="text-xs text-sky-400 hover:text-sky-300 font-semibold flex items-center space-x-1"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Kelola Kandidat</span>
-                      </button>
-                    </div>
-
-                    <div className={`grid grid-cols-1 sm:grid-cols-2 ${candidates.length <= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
-                      {stats.candidateStats.map((c) => {
-                        const isLeader =
-                          stats.totalVotes > 0 &&
-                          c.count === Math.max(...stats.candidateStats.map((x) => x.count));
-
-                        return (
-                          <div
-                            key={c.id}
-                            className={`relative rounded-2xl p-4 border transition-all ${isLeader
-                              ? 'bg-gradient-to-b from-amber-950/40 to-slate-900/90 border-amber-400/60 shadow-glow-gold'
-                              : 'bg-slate-900/80 border-slate-700/70'
-                              }`}
+                  {/* Candidate Perolehan Suara Cards (OSIS & MPK) */}
+                  {[
+                    {
+                      key: 'osis',
+                      title: `Perolehan Suara Calon Ketua OSIS (${candidates.length} Kandidat)`,
+                      list: stats?.candidateStats || [],
+                      totalForSection: stats?.totalVotes || 0,
+                      accentColor: 'text-amber-400',
+                      barClass: 'from-amber-500 to-sky-400'
+                    },
+                    {
+                      key: 'mpk',
+                      title: `Perolehan Suara Calon Ketua MPK (${mpkCandidates.length} Kandidat)`,
+                      list: stats?.mpkCandidateStats || [],
+                      totalForSection: (stats?.mpkCandidateStats || []).reduce((sum, x) => sum + (x.count || 0), 0),
+                      accentColor: 'text-sky-400',
+                      barClass: 'from-sky-500 to-cyan-400'
+                    }
+                  ].map((section) => {
+                    const maxCount = section.list.length > 0 ? Math.max(...section.list.map(x => x.count || 0)) : 0;
+                    return (
+                      <div key={section.key} className="pt-2">
+                        <div className="flex items-center justify-between mb-3">
+                          <h4 className={`text-sm font-bold uppercase tracking-wider flex items-center space-x-2 ${section.accentColor}`}>
+                            <Award className="w-4 h-4" />
+                            <span>{section.title}</span>
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCandidateSubTab(section.key);
+                              setActiveTab('candidates');
+                            }}
+                            className="text-xs text-sky-400 hover:text-sky-300 font-semibold flex items-center space-x-1"
                           >
-                            {isLeader && (
-                              <div className="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-extrabold text-[10px] uppercase tracking-wider shadow">
-                                Suara Terbanyak ★
-                              </div>
-                            )}
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Kelola Calon {section.key.toUpperCase()}</span>
+                          </button>
+                        </div>
 
-                            <div className="flex items-center space-x-3 mb-3">
-                              <div className="w-12 h-14 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex-shrink-0">
-                                <img
-                                  src={c.photo}
-                                  alt={c.name}
-                                  className="w-full h-full object-contain"
-                                />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <span className="inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-500/20 text-amber-300">
-                                  No. {c.number}
-                                </span>
-                                <h5 className="font-bold text-white text-xs truncate">
-                                  {c.name}
-                                </h5>
-                                <p className="text-[11px] text-slate-400 truncate">
-                                  {c.className}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex items-baseline justify-between mb-1.5">
-                              <span className="text-xl font-black text-white font-mono">
-                                {c.count.toLocaleString('id-ID')} <span className="text-xs font-normal text-slate-400">suara</span>
-                              </span>
-                              <span className="text-base font-extrabold text-amber-400 font-mono">
-                                {c.percentage}%
-                              </span>
-                            </div>
-
-                            <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 ${section.list.length <= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
+                          {section.list.map((c) => {
+                            const isLeader = section.totalForSection > 0 && c.count === maxCount && c.count > 0;
+                            return (
                               <div
-                                className="h-2.5 rounded-full bg-gradient-to-r from-amber-500 to-sky-400 transition-all duration-700"
-                                style={{ width: `${c.percentage}%` }}
-                              ></div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                                key={`${section.key}-${c.id}`}
+                                className={`relative rounded-2xl p-4 border transition-all ${isLeader
+                                  ? 'bg-gradient-to-b from-amber-950/40 to-slate-900/90 border-amber-400/60 shadow-glow-gold'
+                                  : 'bg-slate-900/80 border-slate-700/70'
+                                  }`}
+                              >
+                                {isLeader && (
+                                  <div className="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-extrabold text-[10px] uppercase tracking-wider shadow">
+                                    Suara Terbanyak ★
+                                  </div>
+                                )}
+
+                                <div className="flex items-center space-x-3 mb-3">
+                                  <div className="w-12 h-14 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex-shrink-0">
+                                    <img
+                                      src={c.photo}
+                                      alt={c.name}
+                                      className="w-full h-full object-contain"
+                                    />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <span className={`inline-block px-1.5 py-0.5 text-[10px] font-bold rounded ${
+                                      section.key === 'mpk' ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'
+                                    }`}>
+                                      No. {c.number}
+                                    </span>
+                                    <h5 className="font-bold text-white text-xs truncate">
+                                      {c.name}
+                                    </h5>
+                                    <p className="text-[11px] text-slate-400 truncate">
+                                      {c.className}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-baseline justify-between mb-1.5">
+                                  <span className="text-xl font-black text-white font-mono">
+                                    {c.count.toLocaleString('id-ID')} <span className="text-xs font-normal text-slate-400">suara</span>
+                                  </span>
+                                  <span className={`text-base font-extrabold font-mono ${section.accentColor}`}>
+                                    {c.percentage}%
+                                  </span>
+                                </div>
+
+                                <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                                  <div
+                                    className={`h-2.5 rounded-full bg-gradient-to-r ${section.barClass} transition-all duration-700`}
+                                    style={{ width: `${c.percentage}%` }}
+                                  ></div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
 
                   {/* Seed / Testing Helper */}
                   <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -816,37 +862,70 @@ export default function AdminModal({
                 </div>
               )}
 
-              {/* ================= TAB 2: KELOLA CALON KETUA OSIS (TAMBAH / EDIT / HAPUS) ================= */}
+              {/* ================= TAB 2: KELOLA CALON KETUA OSIS & KETUA MPK ================= */}
               {activeTab === 'candidates' && (
-                <div className="space-y-6">
+                <div className="space-y-5">
 
-                  {/* Action Header */}
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
-                    <div>
-                      <h4 className="text-base font-bold text-white font-serif flex items-center space-x-2">
-                        <Award className="w-5 h-5 text-amber-400" />
-                        <span>Kelola Calon Ketua OSIS SMKN 1 Magelang</span>
-                      </h4>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        Anda dapat menambah calon baru, mengedit data calon yang ada, atau menghapus calon.
-                      </p>
+                  {/* Sub-tab Switcher: OSIS vs MPK */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+                    <div className="flex items-center space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => setCandidateSubTab('osis')}
+                        className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                          candidateSubTab === 'osis'
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                            : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
+                        }`}
+                      >
+                        <Award className="w-4 h-4" />
+                        <span>Calon Ketua OSIS ({candidates.length})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setCandidateSubTab('mpk')}
+                        className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                          candidateSubTab === 'mpk'
+                            ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm'
+                            : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
+                        }`}
+                      >
+                        <Award className="w-4 h-4" />
+                        <span>Calon Ketua MPK ({mpkCandidates.length})</span>
+                      </button>
                     </div>
 
                     <button
                       type="button"
-                      onClick={handleOpenAddCandidate}
-                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs uppercase tracking-wider flex items-center space-x-2 shadow-glow-gold transition-all"
+                      onClick={() => handleOpenAddCandidate(candidateSubTab)}
+                      className={`px-4 py-2 rounded-xl text-slate-950 font-extrabold text-xs uppercase tracking-wider flex items-center space-x-2 transition-all ${
+                        candidateSubTab === 'mpk'
+                          ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-glow-blue'
+                          : 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 shadow-glow-gold'
+                      }`}
                     >
                       <Plus className="w-4 h-4" />
-                      <span>Tambah Calon Baru</span>
+                      <span>Tambah {activeCandidateLabel}</span>
                     </button>
+                  </div>
+
+                  {/* Section Header */}
+                  <div>
+                    <h4 className="text-base font-bold text-white font-serif flex items-center space-x-2">
+                      <Award className={`w-5 h-5 ${candidateSubTab === 'mpk' ? 'text-sky-400' : 'text-amber-400'}`} />
+                      <span>Kelola {activeCandidateLabel} SMKN 1 Magelang</span>
+                    </h4>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Anda dapat menambah calon baru, mengedit data calon yang ada, mengunggah foto, atau menghapus calon {candidateSubTab.toUpperCase()}.
+                    </p>
                   </div>
 
                   {/* Candidates List Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {candidates.map((c) => (
+                    {activeCandidateList.map((c) => (
                       <div
-                        key={c.id}
+                        key={`${candidateSubTab}-${c.id}`}
                         className="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4 flex flex-col justify-between hover:border-amber-400/50 transition-all shadow-md group"
                       >
                         <div>
@@ -857,14 +936,20 @@ export default function AdminModal({
                                 alt={c.name}
                                 className="w-full h-full object-contain"
                               />
-                              <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 border border-amber-500/40 text-[9px] font-black text-amber-300">
+                              <div className={`absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 border text-[9px] font-black ${
+                                candidateSubTab === 'mpk' ? 'border-sky-500/40 text-sky-300' : 'border-amber-500/40 text-amber-300'
+                              }`}>
                                 {c.number}
                               </div>
                             </div>
 
                             <div className="flex-1 min-w-0">
-                              <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 mb-1">
-                                Calon No. {c.number}
+                              <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border mb-1 ${
+                                candidateSubTab === 'mpk'
+                                  ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                              }`}>
+                                {activeCandidateLabel} No. {c.number}
                               </span>
                               <h5 className="font-bold text-white text-sm truncate">
                                 {c.name}
@@ -891,7 +976,7 @@ export default function AdminModal({
                         <div className="flex items-center space-x-2 pt-2 border-t border-slate-800/80">
                           <button
                             type="button"
-                            onClick={() => handleOpenEditCandidate(c)}
+                            onClick={() => handleOpenEditCandidate(c, candidateSubTab)}
                             className="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 hover:text-white text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -900,7 +985,7 @@ export default function AdminModal({
 
                           <button
                             type="button"
-                            onClick={() => handleDeleteCandidateClick(c)}
+                            onClick={() => handleDeleteCandidateClick(c, candidateSubTab)}
                             className="py-2 px-3 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/40 text-rose-300 text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors"
                             title="Hapus Calon"
                           >
@@ -1236,14 +1321,15 @@ export default function AdminModal({
                                 <th className="py-3 px-4">Waktu (WIB)</th>
                                 <th className="py-3 px-4">Nama Lengkap Pemilih</th>
                                 <th className="py-3 px-4">Kelas</th>
-                                <th className="py-3 px-4">Pilihan Calon</th>
+                                <th className="py-3 px-4">Pilihan Ketua OSIS</th>
+                                <th className="py-3 px-4">Pilihan Ketua MPK</th>
                                 <th className="py-3 px-4">ID Suara</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-800/60 text-slate-200">
                               {filteredVotes.length === 0 ? (
                                 <tr>
-                                  <td colSpan="6" className="py-8 text-center text-slate-500">
+                                  <td colSpan="7" className="py-8 text-center text-slate-500">
                                     Belum ada data pemilih yang sesuai.
                                   </td>
                                 </tr>
@@ -1264,6 +1350,15 @@ export default function AdminModal({
                                       <span className="font-semibold text-amber-300">
                                         No. {v.candidateNumber} - {v.candidateName}
                                       </span>
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      {v.mpkCandidateName ? (
+                                        <span className="font-semibold text-sky-300">
+                                          No. {v.mpkCandidateNumber} - {v.mpkCandidateName}
+                                        </span>
+                                      ) : (
+                                        <span className="text-slate-500">-</span>
+                                      )}
                                     </td>
                                     <td className="py-3 px-4 font-mono text-[10px] text-slate-500">
                                       {v.id}
@@ -1725,15 +1820,19 @@ export default function AdminModal({
 
       </div>
 
-      {/* ================= MODAL TAMBAH / EDIT CALON KETUA OSIS ================= */}
+      {/* ================= MODAL TAMBAH / EDIT CALON KETUA OSIS & MPK ================= */}
       {isCandidateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/90 backdrop-blur-md animate-fade-in">
           <div className="relative w-full max-w-lg glass-panel rounded-3xl p-6 border border-amber-500/50 shadow-2xl max-h-[92vh] overflow-y-auto">
 
             <div className="flex items-center justify-between pb-3 border-b border-slate-700/60 mb-4">
               <h4 className="font-bold text-white text-base font-serif flex items-center space-x-2">
-                <Award className="w-5 h-5 text-amber-400" />
-                <span>{editingCandidate ? `Edit Calon No. ${editingCandidate.number}` : 'Tambah Calon Ketua OSIS Baru'}</span>
+                <Award className={`w-5 h-5 ${candidateSubTab === 'mpk' ? 'text-sky-400' : 'text-amber-400'}`} />
+                <span>
+                  {editingCandidate
+                    ? `Edit ${activeCandidateLabel} No. ${editingCandidate.number}`
+                    : `Tambah ${activeCandidateLabel} Baru`}
+                </span>
               </h4>
               <button
                 onClick={() => setIsCandidateModalOpen(false)}
@@ -1748,7 +1847,7 @@ export default function AdminModal({
               {/* Nama Calon (Hanya 1 Nama) */}
               <div>
                 <label className="block text-xs font-bold text-slate-200 mb-1">
-                  Nama Lengkap Calon Ketua OSIS <span className="text-amber-400">*</span>
+                  Nama Lengkap {activeCandidateLabel} <span className="text-amber-400">*</span>
                 </label>
                 <input
                   type="text"
@@ -1827,8 +1926,8 @@ export default function AdminModal({
                   </label>
                 </label>
 
-                <div className="grid grid-cols-4 gap-2 mb-2">
-                  {presetPhotos.map((p, idx) => (
+                <div className={`grid ${activePresetPhotos.length > 4 ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-4'} gap-2 mb-2`}>
+                  {activePresetPhotos.map((p, idx) => (
                     <button
                       key={idx}
                       type="button"
@@ -1841,7 +1940,9 @@ export default function AdminModal({
                       <div className="w-10 h-12 overflow-hidden rounded-lg bg-slate-800 mb-1">
                         <img src={p.url} alt={p.label} className="w-full h-full object-contain" />
                       </div>
-                      <span className="text-[9px] text-slate-300 truncate w-full text-center">Avatar {idx + 1}</span>
+                      <span className="text-[9px] text-slate-300 truncate w-full text-center">
+                        {candidateSubTab === 'mpk' ? `MPK ${idx + 1}` : `Avatar ${idx + 1}`}
+                      </span>
                     </button>
                   ))}
                 </div>
