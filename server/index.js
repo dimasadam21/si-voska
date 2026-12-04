@@ -72,6 +72,7 @@ function loadData() {
       return {
         settings: { ...defaultData.settings, ...(parsed.settings || {}) },
         candidates: parsed.candidates || defaultData.candidates,
+        mpkCandidates: parsed.mpkCandidates || defaultData.mpkCandidates,
         students: parsed.students || defaultStudents,
         votes: parsed.votes || []
       };
@@ -95,6 +96,9 @@ function saveData(data) {
 let db = loadData();
 if (!db.students || db.students.length === 0) {
   db.students = defaultStudents;
+}
+if (!db.mpkCandidates || db.mpkCandidates.length === 0) {
+  db.mpkCandidates = JSON.parse(JSON.stringify(defaultData.mpkCandidates));
 }
 
 // Ensure candidate photos point to valid existing SVG if fresh
@@ -258,93 +262,101 @@ app.post('/api/settings', (req, res) => {
   res.json({ success: true, settings: safeSettings, message: 'Pengaturan berhasil disimpan' });
 });
 
-// GET Candidates
-app.get('/api/candidates', (req, res) => {
-  res.json({ success: true, candidates: db.candidates });
-});
-
-// POST Create New Candidate (TAMBAH KANDIDAT)
-app.post('/api/candidates', (req, res) => {
-  const { name, className, motto, vision, mission, photo, color } = req.body;
-  if (!name || !name.trim()) {
-    return res.status(400).json({ success: false, message: 'Nama calon ketua OSIS wajib diisi' });
-  }
-
-  const nextId = db.candidates.length > 0 ? Math.max(...db.candidates.map(c => c.id)) + 1 : 1;
-  const nextNum = db.candidates.length + 1;
-  const formattedNum = String(nextNum).padStart(2, '0');
-
-  const defaultPhotos = [
-    '/assets/images/candidate-1.svg',
-    '/assets/images/candidate-2.svg',
-    '/assets/images/candidate-3.svg',
-    '/assets/images/candidate-4.svg'
-  ];
-
-  const newCandidate = {
-    id: nextId,
-    number: formattedNum,
-    name: name.trim(),
-    className: className ? className.trim() : 'XI SMKN 1 Magelang',
-    motto: motto ? motto.trim() : 'Maju Bersama SKANISA',
-    vision: vision ? vision.trim() : 'Mewujudkan OSIS SMKN 1 Magelang yang berprestasi dan berkarakter.',
-    mission: Array.isArray(mission) && mission.length > 0 ? mission : [
-      'Meningkatkan kegiatan kesiswaan yang positif dan kreatif.',
-      'Menjalin komunikasi yang harmonis antarsiswa dan sekolah.'
-    ],
-    photo: photo || defaultPhotos[(nextId - 1) % defaultPhotos.length],
-    color: color || '#f59e0b'
-  };
-
-  db.candidates.push(newCandidate);
-  saveData(db);
-  res.json({ success: true, candidate: newCandidate, message: 'Calon Ketua OSIS berhasil ditambahkan' });
-});
-
-// POST Update Candidate Details (EDIT KANDIDAT)
-app.post('/api/candidates/:id', (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  const candidate = db.candidates.find(c => c.id === id);
-  if (!candidate) {
-    return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
-  }
-
-  const { name, className, motto, vision, mission, photo, color, number } = req.body;
-  if (name) candidate.name = name.trim();
-  if (number) candidate.number = String(number).padStart(2, '0');
-  if (className) candidate.className = className.trim();
-  if (motto !== undefined) candidate.motto = motto.trim();
-  if (vision !== undefined) candidate.vision = vision.trim();
-  if (Array.isArray(mission)) candidate.mission = mission;
-  if (photo) candidate.photo = photo;
-  if (color) candidate.color = color;
-
-  saveData(db);
-  res.json({ success: true, candidate, message: 'Data calon berhasil diperbarui' });
-});
-
-// DELETE Remove Candidate (HAPUS / KURANG KANDIDAT)
-app.delete('/api/candidates/:id', (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  const index = db.candidates.findIndex(c => c.id === id);
-  if (index === -1) {
-    return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
-  }
-
-  if (db.candidates.length <= 1) {
-    return res.status(400).json({ success: false, message: 'Minimal harus ada 1 calon ketua OSIS' });
-  }
-
-  const deleted = db.candidates.splice(index, 1)[0];
-
-  // Re-index candidate numbers (01, 02, 03, ...)
-  db.candidates.forEach((c, idx) => {
-    c.number = String(idx + 1).padStart(2, '0');
+// Shared helper to register CRUD endpoints for OSIS and MPK candidate lists
+function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
+  app.get(basePath, (req, res) => {
+    res.json({ success: true, candidates: db[listKey] || [] });
   });
 
-  saveData(db);
-  res.json({ success: true, message: `Calon nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
-});
+  app.post(basePath, (req, res) => {
+    const { name, className, motto, vision, mission, photo, color } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: `Nama ${roleLabel} wajib diisi` });
+    }
+
+    const list = db[listKey] || (db[listKey] = []);
+    const nextId = list.length > 0 ? Math.max(...list.map(c => c.id)) + 1 : 1;
+    const formattedNum = String(list.length + 1).padStart(2, '0');
+
+    const newCandidate = {
+      id: nextId,
+      number: formattedNum,
+      name: name.trim(),
+      className: className ? className.trim() : 'XI SMKN 1 Magelang',
+      motto: motto ? motto.trim() : 'Maju Bersama SKANISA',
+      vision: vision ? vision.trim() : `Mewujudkan ${roleLabel.includes('MPK') ? 'MPK' : 'OSIS'} SMKN 1 Magelang yang berprestasi dan berkarakter.`,
+      mission: Array.isArray(mission) && mission.length > 0 ? mission : [
+        'Meningkatkan kegiatan kesiswaan yang positif dan kreatif.',
+        'Menjalin komunikasi yang harmonis antarsiswa dan sekolah.'
+      ],
+      photo: photo || defaultPhotos[(nextId - 1) % defaultPhotos.length],
+      color: color || '#f59e0b'
+    };
+
+    list.push(newCandidate);
+    saveData(db);
+    res.json({ success: true, candidate: newCandidate, message: `${roleLabel} berhasil ditambahkan` });
+  });
+
+  app.post(`${basePath}/:id`, (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const list = db[listKey] || [];
+    const candidate = list.find(c => c.id === id);
+    if (!candidate) {
+      return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
+    }
+
+    const { name, className, motto, vision, mission, photo, color, number } = req.body;
+    if (name) candidate.name = name.trim();
+    if (number) candidate.number = String(number).padStart(2, '0');
+    if (className) candidate.className = className.trim();
+    if (motto !== undefined) candidate.motto = motto.trim();
+    if (vision !== undefined) candidate.vision = vision.trim();
+    if (Array.isArray(mission)) candidate.mission = mission;
+    if (photo) candidate.photo = photo;
+    if (color) candidate.color = color;
+
+    saveData(db);
+    res.json({ success: true, candidate, message: 'Data calon berhasil diperbarui' });
+  });
+
+  app.delete(`${basePath}/:id`, (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const list = db[listKey] || [];
+    const index = list.findIndex(c => c.id === id);
+    if (index === -1) {
+      return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
+    }
+
+    if (list.length <= 1) {
+      return res.status(400).json({ success: false, message: `Minimal harus ada 1 ${roleLabel.toLowerCase()}` });
+    }
+
+    const deleted = list.splice(index, 1)[0];
+    list.forEach((c, idx) => {
+      c.number = String(idx + 1).padStart(2, '0');
+    });
+
+    saveData(db);
+    res.json({ success: true, message: `${roleLabel} nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
+  });
+}
+
+registerCandidateRoutes('/api/candidates', 'candidates', 'Calon Ketua OSIS', [
+  '/assets/images/candidate-1.svg',
+  '/assets/images/candidate-2.svg',
+  '/assets/images/candidate-3.svg',
+  '/assets/images/candidate-4.svg'
+]);
+
+registerCandidateRoutes('/api/mpk-candidates', 'mpkCandidates', 'Calon Ketua MPK', [
+  '/assets/images/mpk-1.svg',
+  '/assets/images/mpk-2.svg',
+  '/assets/images/mpk-3.svg',
+  '/assets/images/mpk-4.svg',
+  '/assets/images/mpk-5.svg',
+  '/assets/images/mpk-6.svg'
+]);
 
 // POST Upload Candidate Photo
 app.post('/api/upload-photo', upload.single('photo'), (req, res) => {
@@ -355,17 +367,12 @@ app.post('/api/upload-photo', upload.single('photo'), (req, res) => {
   res.json({ success: true, fileUrl });
 });
 
-// GET Live Stats
-app.get('/api/stats', (req, res) => {
-  const totalVotes = db.votes.length;
-  const totalDpt = db.settings.totalDpt || 1450;
-  const totalAbstain = Math.max(0, totalDpt - totalVotes);
-  const turnoutPercentage = totalDpt > 0 ? ((totalVotes / totalDpt) * 100).toFixed(1) : 0;
-
-  // Candidate tally
-  const candidateStats = db.candidates.map(candidate => {
-    const count = db.votes.filter(v => v.candidateId === candidate.id).length;
-    const percentage = totalVotes > 0 ? ((count / totalVotes) * 100).toFixed(1) : '0.0';
+function buildCandidateStats(list, votes, idField) {
+  const validVotes = votes.filter(v => v[idField] !== undefined && v[idField] !== null);
+  const denom = validVotes.length;
+  return (list || []).map(candidate => {
+    const count = votes.filter(v => v[idField] === candidate.id).length;
+    const percentage = denom > 0 ? ((count / denom) * 100).toFixed(1) : '0.0';
     return {
       id: candidate.id,
       number: candidate.number,
@@ -377,6 +384,17 @@ app.get('/api/stats', (req, res) => {
       percentage: parseFloat(percentage)
     };
   });
+}
+
+// GET Live Stats
+app.get('/api/stats', (req, res) => {
+  const totalVotes = db.votes.length;
+  const totalDpt = db.settings.totalDpt || 1789;
+  const totalAbstain = Math.max(0, totalDpt - totalVotes);
+  const turnoutPercentage = totalDpt > 0 ? ((totalVotes / totalDpt) * 100).toFixed(1) : 0;
+
+  const candidateStats = buildCandidateStats(db.candidates, db.votes, 'candidateId');
+  const mpkCandidateStats = buildCandidateStats(db.mpkCandidates, db.votes, 'mpkCandidateId');
 
   res.json({
     success: true,
@@ -386,6 +404,7 @@ app.get('/api/stats', (req, res) => {
     turnoutPercentage: parseFloat(turnoutPercentage),
     votingOpen: db.settings.votingOpen,
     candidateStats,
+    mpkCandidateStats,
     lastVote: db.votes.length > 0 ? db.votes[db.votes.length - 1] : null
   });
 });
@@ -405,7 +424,7 @@ app.post('/api/vote', (req, res) => {
     return res.status(403).json({ success: false, message: 'Sesi pemilihan sedang ditutup oleh panitia' });
   }
 
-  const { voterName, voterClass, candidateId } = req.body;
+  const { voterName, voterClass, candidateId, mpkCandidateId } = req.body;
   if (!voterName || !voterName.trim()) {
     return res.status(400).json({ success: false, message: 'Nama pemilih wajib diisi' });
   }
@@ -449,7 +468,18 @@ app.post('/api/vote', (req, res) => {
   const cid = parseInt(candidateId, 10);
   const candidate = db.candidates.find(c => c.id === cid);
   if (!candidate) {
-    return res.status(400).json({ success: false, message: 'Kandidat yang dipilih tidak valid' });
+    return res.status(400).json({ success: false, message: 'Kandidat Ketua OSIS yang dipilih tidak valid' });
+  }
+
+  let mpkCandidate = null;
+  if (mpkCandidateId !== undefined && mpkCandidateId !== null) {
+    const mpkCid = parseInt(mpkCandidateId, 10);
+    mpkCandidate = (db.mpkCandidates || []).find(c => c.id === mpkCid);
+    if (!mpkCandidate) {
+      return res.status(400).json({ success: false, message: 'Kandidat Ketua MPK yang dipilih tidak valid' });
+    }
+  } else if ((db.mpkCandidates || []).length > 0) {
+    return res.status(400).json({ success: false, message: 'Silakan pilih Calon Ketua MPK terlebih dahulu' });
   }
 
   const newVote = {
@@ -461,7 +491,13 @@ app.post('/api/vote', (req, res) => {
     candidateId: candidate.id,
     candidateNumber: candidate.number,
     candidateName: candidate.name,
-    candidateClass: candidate.className
+    candidateClass: candidate.className,
+    ...(mpkCandidate ? {
+      mpkCandidateId: mpkCandidate.id,
+      mpkCandidateNumber: mpkCandidate.number,
+      mpkCandidateName: mpkCandidate.name,
+      mpkCandidateClass: mpkCandidate.className
+    } : {})
   };
 
   db.votes.push(newVote);
