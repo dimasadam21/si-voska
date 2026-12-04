@@ -82,6 +82,7 @@ export default function App() {
   });
 
   const [candidates, setCandidates] = useState(defaultData.candidates || []);
+  const [mpkCandidates, setMpkCandidates] = useState(defaultData.mpkCandidates || []);
   const [students, setStudents] = useState(defaultStudents || []);
   const [votes, setVotes] = useState([]);
   const [stats, setStats] = useState({
@@ -94,15 +95,21 @@ export default function App() {
       ...c,
       count: 0,
       percentage: 0
+    })),
+    mpkCandidateStats: (defaultData.mpkCandidates || []).map(c => ({
+      ...c,
+      count: 0,
+      percentage: 0
     }))
   });
 
   // Fetch all initial data from backend API
   const fetchData = useCallback(async () => {
     try {
-      const [resSettings, resCandidates, resStats, resVotes, resStudents] = await Promise.all([
+      const [resSettings, resCandidates, resMpkCandidates, resStats, resVotes, resStudents] = await Promise.all([
         fetch('/api/settings').then(r => r.json()).catch(() => null),
         fetch('/api/candidates').then(r => r.json()).catch(() => null),
+        fetch('/api/mpk-candidates').then(r => r.json()).catch(() => null),
         fetch('/api/stats').then(r => r.json()).catch(() => null),
         fetch('/api/votes').then(r => r.json()).catch(() => null),
         fetch('/api/students').then(r => r.json()).catch(() => null)
@@ -110,6 +117,7 @@ export default function App() {
 
       if (resSettings?.success) setSettings(prev => ({ ...prev, ...resSettings.settings }));
       if (resCandidates?.success) setCandidates(resCandidates.candidates);
+      if (resMpkCandidates?.success) setMpkCandidates(resMpkCandidates.candidates);
       if (resStats?.success) setStats(resStats);
       if (resVotes?.success) setVotes(resVotes.votes);
       if (resStudents?.success) setStudents(resStudents.students);
@@ -138,9 +146,9 @@ export default function App() {
     setCurrentView('welcome');
   };
 
-  // Handle vote submit
-  const handleVoteSubmit = async (selectedCandidate) => {
-    if (!activeVoter || !selectedCandidate) return;
+  // Handle vote submit (both Ketua OSIS & Ketua MPK)
+  const handleVoteSubmit = async (selectedOsisCandidate, selectedMpkCandidate) => {
+    if (!activeVoter || !selectedOsisCandidate) return;
     setIsSubmitting(true);
 
     try {
@@ -150,7 +158,8 @@ export default function App() {
         body: JSON.stringify({
           voterName: activeVoter.name,
           voterClass: activeVoter.className,
-          candidateId: selectedCandidate.id
+          candidateId: selectedOsisCandidate.id,
+          mpkCandidateId: selectedMpkCandidate?.id
         })
       });
 
@@ -173,10 +182,16 @@ export default function App() {
         timestamp: new Date().toISOString(),
         voterName: activeVoter.name,
         voterClass: activeVoter.className,
-        candidateId: selectedCandidate.id,
-        candidateNumber: selectedCandidate.number,
-        candidateName: selectedCandidate.name,
-        candidateClass: selectedCandidate.className
+        candidateId: selectedOsisCandidate.id,
+        candidateNumber: selectedOsisCandidate.number,
+        candidateName: selectedOsisCandidate.name,
+        candidateClass: selectedOsisCandidate.className,
+        ...(selectedMpkCandidate ? {
+          mpkCandidateId: selectedMpkCandidate.id,
+          mpkCandidateNumber: selectedMpkCandidate.number,
+          mpkCandidateName: selectedMpkCandidate.name,
+          mpkCandidateClass: selectedMpkCandidate.className
+        } : {})
       };
       setVotes(prev => [...prev, fallbackVote]);
       setCurrentView('success');
@@ -250,10 +265,12 @@ export default function App() {
     }
   };
 
-  // Admin action: Add new candidate
-  const handleAddCandidate = async (candidateData) => {
+  // Shared candidate CRUD helpers (type: 'osis' | 'mpk')
+  const candidateEndpoint = (type) => (type === 'mpk' ? '/api/mpk-candidates' : '/api/candidates');
+
+  const handleAddCandidate = async (candidateData, type = 'osis') => {
     try {
-      const res = await fetch('/api/candidates', {
+      const res = await fetch(candidateEndpoint(type), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(candidateData)
@@ -271,10 +288,9 @@ export default function App() {
     }
   };
 
-  // Admin action: Update candidate
-  const handleUpdateCandidate = async (id, candidateData) => {
+  const handleUpdateCandidate = async (id, candidateData, type = 'osis') => {
     try {
-      const res = await fetch(`/api/candidates/${id}`, {
+      const res = await fetch(`${candidateEndpoint(type)}/${id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(candidateData)
@@ -292,10 +308,9 @@ export default function App() {
     }
   };
 
-  // Admin action: Delete candidate
-  const handleDeleteCandidate = async (id) => {
+  const handleDeleteCandidate = async (id, type = 'osis') => {
     try {
-      const res = await fetch(`/api/candidates/${id}`, { method: 'DELETE' });
+      const res = await fetch(`${candidateEndpoint(type)}/${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
         await fetchData();
@@ -349,6 +364,7 @@ export default function App() {
           <VotingScreen
             voter={activeVoter}
             candidates={candidates}
+            mpkCandidates={mpkCandidates}
             onVoteSubmit={handleVoteSubmit}
             onBackToWelcome={handleBackToWelcome}
             isSubmitting={isSubmitting}
@@ -371,6 +387,7 @@ export default function App() {
         onClose={() => setIsAdminOpen(false)}
         settings={settings}
         candidates={candidates}
+        mpkCandidates={mpkCandidates}
         stats={stats}
         votes={votes}
         students={students}
