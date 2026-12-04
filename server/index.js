@@ -57,24 +57,33 @@ function getActiveDbPath() {
   return DATA_FILE;
 }
 
+function isLegacyPlaceholderPng(photo) {
+  return typeof photo === 'string' && /^\/assets\/images\/(candidate|mpk)-\d+\.png$/i.test(photo.trim());
+}
+
+function normalizeCandidatePhotos(list, prefix) {
+  if (!Array.isArray(list)) return [];
+  list.forEach((c, idx) => {
+    if (!c.photo || isLegacyPlaceholderPng(c.photo)) {
+      c.photo = `/assets/images/${prefix}-${idx + 1}.svg`;
+    }
+  });
+  return list;
+}
+
 function loadData() {
   try {
     const activeFile = getActiveDbPath();
     if (fs.existsSync(activeFile)) {
       const content = fs.readFileSync(activeFile, 'utf-8');
       const parsed = JSON.parse(content);
-      // Ensure default candidate photos are svg if they were png
-      if (parsed.candidates) {
-        parsed.candidates.forEach((c, idx) => {
-          if (!c.photo || c.photo.includes('.png')) {
-            c.photo = `/assets/images/candidate-${idx + 1}.svg`;
-          }
-        });
-      }
+      // Only migrate legacy placeholder .png defaults to .svg; preserve custom /uploads/ and data URLs
+      const normalizedCandidates = normalizeCandidatePhotos(parsed.candidates || defaultData.candidates, 'candidate');
+      const normalizedMpk = normalizeCandidatePhotos(parsed.mpkCandidates || defaultData.mpkCandidates, 'mpk');
       return {
         settings: { ...defaultData.settings, ...(parsed.settings || {}) },
-        candidates: parsed.candidates || defaultData.candidates,
-        mpkCandidates: parsed.mpkCandidates || defaultData.mpkCandidates,
+        candidates: normalizedCandidates,
+        mpkCandidates: normalizedMpk,
         students: parsed.students || defaultStudents,
         votes: parsed.votes || []
       };
@@ -103,12 +112,9 @@ if (!db.mpkCandidates || db.mpkCandidates.length === 0) {
   db.mpkCandidates = JSON.parse(JSON.stringify(defaultData.mpkCandidates));
 }
 
-// Ensure candidate photos point to valid existing SVG if fresh
-db.candidates.forEach((c, idx) => {
-  if (c.photo.includes('.png')) {
-    c.photo = `/assets/images/candidate-${idx + 1}.svg`;
-  }
-});
+// Ensure legacy placeholder .png photos point to valid existing SVG without touching custom uploads
+normalizeCandidatePhotos(db.candidates, 'candidate');
+normalizeCandidatePhotos(db.mpkCandidates, 'mpk');
 if (!IS_VERCEL) {
   saveData(db);
 }
@@ -267,7 +273,7 @@ app.post('/api/settings', (req, res) => {
 // Shared helper to register CRUD endpoints for OSIS and MPK candidate lists
 function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
   app.get(basePath, (req, res) => {
-    res.json({ success: true, candidates: db[listKey] || [] });
+    res.json({ success: true, candidates: db[listKey] || [], isServerless: IS_VERCEL });
   });
 
   app.post(basePath, (req, res) => {
@@ -297,7 +303,7 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
 
     list.push(newCandidate);
     saveData(db);
-    res.json({ success: true, candidate: newCandidate, message: `${roleLabel} berhasil ditambahkan` });
+    res.json({ success: true, candidate: newCandidate, candidates: list, isServerless: IS_VERCEL, message: `${roleLabel} berhasil ditambahkan` });
   });
 
   app.post(`${basePath}/:id`, (req, res) => {
@@ -319,7 +325,7 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
     if (color) candidate.color = color;
 
     saveData(db);
-    res.json({ success: true, candidate, message: 'Data calon berhasil diperbarui' });
+    res.json({ success: true, candidate, candidates: list, isServerless: IS_VERCEL, message: 'Data calon berhasil diperbarui' });
   });
 
   app.delete(`${basePath}/:id`, (req, res) => {
@@ -340,7 +346,7 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
     });
 
     saveData(db);
-    res.json({ success: true, message: `${roleLabel} nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
+    res.json({ success: true, candidates: list, isServerless: IS_VERCEL, message: `${roleLabel} nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
   });
 }
 
