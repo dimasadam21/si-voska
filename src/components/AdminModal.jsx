@@ -81,6 +81,7 @@ export default function AdminModal({
   const [isCandidateModalOpen, setIsCandidateModalOpen] = useState(false);
   const [editingCandidate, setEditingCandidate] = useState(null); // null = Add, object = Edit
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [photoNotice, setPhotoNotice] = useState('');
   const [candidateForm, setCandidateForm] = useState({
     name: '',
     className: '',
@@ -204,6 +205,7 @@ export default function AdminModal({
   const handleOpenAddCandidate = (targetType = candidateSubTab) => {
     setCandidateSubTab(targetType);
     setEditingCandidate(null);
+    setPhotoNotice('');
     const list = targetType === 'mpk' ? mpkCandidates : candidates;
     const presets = targetType === 'mpk' ? presetMpkPhotos : presetPhotos;
     setCandidateForm({
@@ -219,6 +221,7 @@ export default function AdminModal({
   const handleOpenEditCandidate = (c, targetType = candidateSubTab) => {
     setCandidateSubTab(targetType);
     setEditingCandidate(c);
+    setPhotoNotice('');
     setCandidateForm({
       name: c.name,
       className: c.className,
@@ -299,8 +302,8 @@ export default function AdminModal({
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-        resolve(canvas.toDataURL(outputType, 0.85));
+        const webpUrl = canvas.toDataURL('image/webp', 0.85);
+        resolve(webpUrl.startsWith('data:image/webp') ? webpUrl : canvas.toDataURL('image/jpeg', 0.85));
       };
       img.onerror = () => resolve(reader.result);
       img.src = reader.result;
@@ -314,7 +317,14 @@ export default function AdminModal({
     if (!file) return;
     e.target.value = '';
 
+    const applyUploadedPhoto = (photoUrl, noticeMessage) => {
+      setCandidateForm(prev => ({ ...prev, photo: photoUrl }));
+      setPhotoNotice(`Foto siap! Klik tombol "${editingCandidate ? 'Simpan Perubahan' : 'Tambahkan Calon'}" di bawah untuk menampilkan ke layar.`);
+      showFeedback(noticeMessage);
+    };
+
     setIsUploadingPhoto(true);
+    setPhotoNotice('');
     try {
       const formData = new FormData();
       formData.append('photo', file);
@@ -324,19 +334,16 @@ export default function AdminModal({
       });
       const data = await res.json();
       if (data.success && data.fileUrl) {
-        setCandidateForm(prev => ({ ...prev, photo: data.fileUrl }));
-        showFeedback('Foto calon berhasil diperbarui! Klik Simpan untuk menerapkan.');
+        applyUploadedPhoto(data.fileUrl, 'Foto calon berhasil diperbarui! Klik Simpan untuk menerapkan.');
       } else {
         const compressed = await readFileAsCompressedDataUrl(file);
-        setCandidateForm(prev => ({ ...prev, photo: compressed }));
-        showFeedback('Foto calon berhasil dimuat! Klik Simpan untuk menerapkan.');
+        applyUploadedPhoto(compressed, 'Foto calon berhasil dimuat! Klik Simpan untuk menerapkan.');
       }
     } catch (err) {
       console.warn('Upload fallback to local image:', err);
       try {
         const compressed = await readFileAsCompressedDataUrl(file);
-        setCandidateForm(prev => ({ ...prev, photo: compressed }));
-        showFeedback('Foto calon berhasil dimuat! Klik Simpan untuk menerapkan.');
+        applyUploadedPhoto(compressed, 'Foto calon berhasil dimuat! Klik Simpan untuk menerapkan.');
       } catch {
         alert('Terjadi kesalahan saat memproses foto.');
       }
@@ -1912,6 +1919,12 @@ export default function AdminModal({
                     </label>
                   </div>
                 </div>
+
+                {photoNotice && (
+                  <p className="mt-2 text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2">
+                    {photoNotice}
+                  </p>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -1925,9 +1938,10 @@ export default function AdminModal({
                 </button>
                 <button
                   type="submit"
-                  className="w-1/2 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-extrabold uppercase tracking-wider transition-all shadow-glow-gold"
+                  disabled={isUploadingPhoto}
+                  className="w-1/2 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-50 text-slate-950 text-xs font-extrabold uppercase tracking-wider transition-all shadow-glow-gold"
                 >
-                  {editingCandidate ? 'Simpan Perubahan' : 'Tambahkan Calon'}
+                  {isUploadingPhoto ? 'Menunggu Foto...' : (editingCandidate ? 'Simpan Perubahan' : 'Tambahkan Calon')}
                 </button>
               </div>
 

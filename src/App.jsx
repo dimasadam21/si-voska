@@ -9,8 +9,31 @@ import { defaultData } from '../server/defaultData.js';
 
 const LOCAL_VOTED_STORAGE_KEY = 'si_voska_voted_keys';
 const LOCAL_ADMIN_PIN_KEY = 'si_voska_admin_pin';
+const LOCAL_CANDIDATES_KEYS = {
+  osis: 'si_voska_osis_candidates',
+  mpk: 'si_voska_mpk_candidates'
+};
 const makeVoterKey = (name, className) =>
   `${String(name || '').trim().toLowerCase()}__${String(className || '').trim().toLowerCase()}`;
+
+function readLocalCandidates(type) {
+  try {
+    const raw = localStorage.getItem(LOCAL_CANDIDATES_KEYS[type]);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalCandidates(type, list) {
+  if (!Array.isArray(list) || list.length === 0) return;
+  try {
+    localStorage.setItem(LOCAL_CANDIDATES_KEYS[type], JSON.stringify(list));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function readLocalAdminPin() {
   try {
@@ -81,8 +104,8 @@ export default function App() {
     totalDpt: defaultStudents.length
   });
 
-  const [candidates, setCandidates] = useState(defaultData.candidates || []);
-  const [mpkCandidates, setMpkCandidates] = useState(defaultData.mpkCandidates || []);
+  const [candidates, setCandidates] = useState(() => readLocalCandidates('osis') || defaultData.candidates || []);
+  const [mpkCandidates, setMpkCandidates] = useState(() => readLocalCandidates('mpk') || defaultData.mpkCandidates || []);
   const [students, setStudents] = useState(defaultStudents || []);
   const [votes, setVotes] = useState([]);
   const [stats, setStats] = useState({
@@ -116,8 +139,14 @@ export default function App() {
       ]);
 
       if (resSettings?.success) setSettings(prev => ({ ...prev, ...resSettings.settings }));
-      if (resCandidates?.success) setCandidates(resCandidates.candidates);
-      if (resMpkCandidates?.success) setMpkCandidates(resMpkCandidates.candidates);
+      if (resCandidates?.success) {
+        const localOsis = resCandidates.isServerless ? readLocalCandidates('osis') : null;
+        setCandidates(localOsis || resCandidates.candidates);
+      }
+      if (resMpkCandidates?.success) {
+        const localMpk = resMpkCandidates.isServerless ? readLocalCandidates('mpk') : null;
+        setMpkCandidates(localMpk || resMpkCandidates.candidates);
+      }
       if (resStats?.success) setStats(resStats);
       if (resVotes?.success) setVotes(resVotes.votes);
       if (resStudents?.success) setStudents(resStudents.students);
@@ -267,6 +296,20 @@ export default function App() {
 
   // Shared candidate CRUD helpers (type: 'osis' | 'mpk')
   const candidateEndpoint = (type) => (type === 'mpk' ? '/api/mpk-candidates' : '/api/candidates');
+  const applyCandidateMutation = (type, serverData, mutator) => {
+    const updater = type === 'mpk' ? setMpkCandidates : setCandidates;
+    if (!serverData.isServerless && Array.isArray(serverData.candidates)) {
+      updater(serverData.candidates);
+      return;
+    }
+    updater(prev => {
+      const nextList = mutator(prev);
+      if (serverData.isServerless) {
+        saveLocalCandidates(type, nextList);
+      }
+      return nextList;
+    });
+  };
 
   const handleAddCandidate = async (candidateData, type = 'osis') => {
     try {
@@ -277,6 +320,15 @@ export default function App() {
       });
       const data = await res.json();
       if (data.success) {
+        applyCandidateMutation(type, data, (prev) => {
+          const newItem = data.candidate;
+          if (!newItem) return prev;
+          const next = prev.filter(c => c.id !== newItem.id).concat({
+            ...newItem,
+            number: String(prev.length + 1).padStart(2, '0')
+          });
+          return next;
+        });
         await fetchData();
         return { success: true, message: data.message };
       } else {
@@ -297,6 +349,9 @@ export default function App() {
       });
       const data = await res.json();
       if (data.success) {
+        applyCandidateMutation(type, data, (prev) =>
+          prev.map(c => (c.id === id ? { ...c, ...candidateData, ...(data.candidate || {}) } : c))
+        );
         await fetchData();
         return { success: true, message: data.message };
       } else {
@@ -313,6 +368,11 @@ export default function App() {
       const res = await fetch(`${candidateEndpoint(type)}/${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
+        applyCandidateMutation(type, data, (prev) =>
+          prev
+            .filter(c => c.id !== id)
+            .map((c, idx) => ({ ...c, number: String(idx + 1).padStart(2, '0') }))
+        );
         await fetchData();
         return { success: true, message: data.message };
       } else {
