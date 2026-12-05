@@ -333,7 +333,7 @@ export async function exportReportToWord(votes, stats, settings) {
 
     // KATA-KATA PEMBUKA RINGKAS, PADAT & JELAS
     new Paragraph({
-      alignment: AlignmentType.JUSTIFY,
+      alignment: AlignmentType.JUSTIFIED,
       spacing: { line: 320, after: 150 },
       children: [
         new TextRun({
@@ -523,7 +523,7 @@ export async function exportReportToWord(votes, stats, settings) {
       ]
     }),
     new Paragraph({
-      alignment: AlignmentType.JUSTIFY,
+      alignment: AlignmentType.JUSTIFIED,
       spacing: { line: 320, after: 120 },
       children: [
         new TextRun({
@@ -574,7 +574,7 @@ export async function exportReportToWord(votes, stats, settings) {
 
     // PENUTUP & TANDA TANGAN
     new Paragraph({
-      alignment: AlignmentType.JUSTIFY,
+      alignment: AlignmentType.JUSTIFIED,
       spacing: { before: 180, after: 80 },
       children: [
         new TextRun({
