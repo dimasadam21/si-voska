@@ -169,10 +169,7 @@ export default function App() {
 
   const [candidates, setCandidates] = useState(() => readLocalCandidates('osis') || defaultData.candidates || []);
   const [mpkCandidates, setMpkCandidates] = useState(() => readLocalCandidates('mpk') || defaultData.mpkCandidates || []);
-  const [students, setStudents] = useState(() => {
-    const localStudents = readLocalJson(LOCAL_STUDENTS_KEY, null);
-    return Array.isArray(localStudents) && localStudents.length > 0 ? localStudents : (defaultStudents || []);
-  });
+  const [students, setStudents] = useState(defaultStudents || []);
   const [votes, setVotes] = useState(() => {
     const localVotes = readLocalJson(LOCAL_VOTES_KEY, []);
     return Array.isArray(localVotes) ? localVotes : [];
