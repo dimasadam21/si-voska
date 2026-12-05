@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Check, AlertTriangle, ArrowLeft, ShieldCheck, UserCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { isVectorAvatar, getCandidatePhotoImgClass } from '../utils/photoUtils';
 
 export default function VotingScreen({
   voter,
@@ -53,17 +54,17 @@ export default function VotingScreen({
     }
   };
 
-  // Responsive grid sizing so 4 OSIS or 6 MPK fit cleanly in 1 screen without scroll
+  // Responsive grid sizing so 4 OSIS or 6 MPK maintain balanced portrait proportions in 1 screen without scroll
   const gridColsClass =
     activeCandidates.length <= 2
-      ? 'grid-cols-2 max-w-2xl mx-auto w-full'
+      ? 'grid-cols-2 max-w-3xl mx-auto w-full gap-4'
       : activeCandidates.length === 3
-        ? 'grid-cols-3 max-w-5xl mx-auto w-full'
+        ? 'grid-cols-3 max-w-5xl mx-auto w-full gap-3 sm:gap-4'
         : activeCandidates.length === 4
-          ? 'grid-cols-2 lg:grid-cols-4 w-full'
+          ? 'grid-cols-2 lg:grid-cols-4 max-w-6xl mx-auto w-full gap-2.5 sm:gap-4'
           : activeCandidates.length <= 6
-            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 w-full'
-            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 w-full';
+            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 max-w-7xl mx-auto w-full gap-2 sm:gap-3'
+            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 max-w-7xl mx-auto w-full gap-2.5 sm:gap-3';
 
   return (
     <div className="h-full w-full px-3 sm:px-6 py-1.5 sm:py-2 flex flex-col justify-between overflow-hidden">
@@ -132,9 +133,11 @@ export default function VotingScreen({
 
       </div>
 
-      {/* ================= KOTAK KANDIDAT (FIT FULL SCREEN DINAMIS) ================= */}
-      <div className={`flex-1 min-h-0 my-1.5 sm:my-2 grid ${gridColsClass} gap-2 sm:gap-3 items-stretch`}>
-        {activeCandidates.map((candidate) => (
+      {/* ================= KOTAK KANDIDAT (FIT FULL SCREEN DINAMIS & PROPORSIONAL) ================= */}
+      <div className={`flex-1 min-h-0 my-1.5 sm:my-2 grid ${gridColsClass} items-stretch`}>
+        {activeCandidates.map((candidate) => {
+          const isSvg = isVectorAvatar(candidate.photo);
+          return (
           <div
             key={`${votingStage}-${candidate.id}`}
             className={`group relative min-h-0 h-full flex flex-col justify-between glass-card-candidate rounded-2xl p-2 sm:p-2.5 border transition-all duration-300 shadow-xl overflow-hidden ${
@@ -144,7 +147,7 @@ export default function VotingScreen({
             }`}
           >
             {/* Top row: Number Badge */}
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center justify-between mb-1 flex-shrink-0">
               <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg p-0.5 flex items-center justify-center ${
                 isMpkStage
                   ? 'bg-gradient-to-tr from-sky-500 to-cyan-300 shadow-glow-blue'
@@ -159,16 +162,18 @@ export default function VotingScreen({
               </span>
             </div>
 
-            {/* Candidate Photo Frame */}
-            <div className={`flex-1 min-h-0 w-full my-0.5 rounded-xl overflow-hidden bg-gradient-to-b from-slate-800/90 to-slate-950 border border-slate-700/80 flex items-center justify-center p-1 transition-colors relative ${
+            {/* Candidate Photo Frame (Full-bleed cropped & zoomed portrait for real photos) */}
+            <div className={`flex-1 min-h-0 w-full my-0.5 rounded-xl overflow-hidden bg-gradient-to-b from-slate-800/90 to-slate-950 border border-slate-700/80 transition-colors relative ${
+              isSvg ? 'flex items-center justify-center p-1.5' : ''
+            } ${
               isMpkStage ? 'group-hover:border-sky-400/50' : 'group-hover:border-amber-400/50'
             }`}>
               <img
                 src={candidate.photo}
                 alt={candidate.name}
-                className="h-full max-h-full w-auto object-contain drop-shadow transition-transform duration-500 group-hover:scale-105"
+                className={getCandidatePhotoImgClass(candidate.photo, 'transition-transform duration-300 group-hover:brightness-105')}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent pointer-events-none"></div>
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent pointer-events-none"></div>
             </div>
 
             {/* Candidate Name & Class */}
@@ -205,7 +210,8 @@ export default function VotingScreen({
             </div>
 
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* ================= COMPACT FOOTER ================= */}
@@ -244,13 +250,15 @@ export default function VotingScreen({
             <div className={`p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 border-2 mb-4 flex items-center space-x-4 text-left shadow-xl ${
               isMpkStage ? 'border-sky-500/40' : 'border-amber-500/40'
             }`}>
-              <div className={`w-16 h-20 rounded-xl overflow-hidden bg-slate-800 flex-shrink-0 border-2 p-1 ${
+              <div className={`w-20 h-24 rounded-xl overflow-hidden bg-slate-800 flex-shrink-0 border-2 ${
+                isVectorAvatar(pendingCandidate.photo) ? 'p-1 flex items-center justify-center' : ''
+              } ${
                 isMpkStage ? 'border-sky-400/60' : 'border-amber-400/60'
               }`}>
                 <img
                   src={pendingCandidate.photo}
                   alt={pendingCandidate.name}
-                  className="w-full h-full object-contain"
+                  className={getCandidatePhotoImgClass(pendingCandidate.photo)}
                 />
               </div>
               <div className="flex-1 min-w-0">
