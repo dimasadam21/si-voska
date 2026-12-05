@@ -1,16 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X, LogOut, KeyRound, BarChart3, Users, FileSpreadsheet, FileText,
   Settings as SettingsIcon, Download, RefreshCw, AlertTriangle,
   CheckCircle, PlusCircle, Trash2, Edit3, Shield, UserX, Award,
   Plus, Upload, Image as ImageIcon, Clock, Search, UserPlus,
-  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, Crop
+  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, Crop, Sparkles, Camera
 } from 'lucide-react';
 import {
   isVectorAvatar,
   isPreCroppedPhoto,
   getCandidatePhotoImgClass,
   renderCroppedPortraitBlob,
+  generateEnhancedPreviewUrl,
   markCroppedUrl
 } from '../utils/photoUtils';
 
@@ -90,10 +91,46 @@ export default function AdminModal({
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [photoNotice, setPhotoNotice] = useState('');
   const [rawCropSource, setRawCropSource] = useState('');
-  const [cropZoom, setCropZoom] = useState(1.25);
+  const [cropZoom, setCropZoom] = useState(1.28);
   const [cropOffsetX, setCropOffsetX] = useState(50);
   const [cropOffsetY, setCropOffsetY] = useState(20);
   const [isCropActive, setIsCropActive] = useState(false);
+  const [aiEnhanceEnabled, setAiEnhanceEnabled] = useState(true);
+  const [aiMode, setAiMode] = useState('natural'); // 'natural' | 'pro'
+  const [enhancedPreviewSource, setEnhancedPreviewSource] = useState('');
+  const [isEnhancingPreview, setIsEnhancingPreview] = useState(false);
+  const [compareOriginal, setCompareOriginal] = useState(false);
+  const [photoDirty, setPhotoDirty] = useState(false);
+  const dragPanRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isOpen || !isCropActive || !rawCropSource || !aiEnhanceEnabled) {
+      setEnhancedPreviewSource('');
+      setIsEnhancingPreview(false);
+      return undefined;
+    }
+    setIsEnhancingPreview(true);
+    generateEnhancedPreviewUrl(rawCropSource, aiMode)
+      .then((url) => {
+        if (!cancelled) {
+          setEnhancedPreviewSource(url);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setEnhancedPreviewSource('');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsEnhancingPreview(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isCropActive, rawCropSource, aiEnhanceEnabled, aiMode]);
   const [candidateForm, setCandidateForm] = useState({
     name: '',
     className: '',
@@ -219,8 +256,13 @@ export default function AdminModal({
     setEditingCandidate(null);
     setPhotoNotice('');
     setRawCropSource('');
+    setEnhancedPreviewSource('');
     setIsCropActive(false);
-    setCropZoom(1.25);
+    setPhotoDirty(false);
+    setCompareOriginal(false);
+    setAiEnhanceEnabled(true);
+    setAiMode('natural');
+    setCropZoom(1.28);
     setCropOffsetX(50);
     setCropOffsetY(20);
     const list = targetType === 'mpk' ? mpkCandidates : candidates;
@@ -240,8 +282,15 @@ export default function AdminModal({
     setEditingCandidate(c);
     setPhotoNotice('');
     const currentPhoto = c.photo || (targetType === 'mpk' ? '/assets/images/mpk-1.svg' : '/assets/images/candidate-1.svg');
-    setRawCropSource(!isVectorAvatar(currentPhoto) ? currentPhoto.replace(/#cropped=1$/, '') : '');
-    setIsCropActive(false);
+    const isRealPhoto = !isVectorAvatar(currentPhoto);
+    const cleanSource = isRealPhoto ? currentPhoto.replace(/#cropped=1$/, '') : '';
+    setRawCropSource(cleanSource);
+    setEnhancedPreviewSource('');
+    setIsCropActive(isRealPhoto);
+    setPhotoDirty(false);
+    setCompareOriginal(false);
+    setAiEnhanceEnabled(true);
+    setAiMode('natural');
     setCropZoom(isPreCroppedPhoto(currentPhoto) ? 1.0 : 1.28);
     setCropOffsetX(50);
     setCropOffsetY(20);
@@ -254,9 +303,15 @@ export default function AdminModal({
     setIsCandidateModalOpen(true);
   };
 
-  // Upload cropped blob to server with clean compressed dataUrl fallback
-  const uploadPortraitImage = async (sourceUrl, zoom, offsetX, offsetY) => {
-    const { blob, dataUrl } = await renderCroppedPortraitBlob(sourceUrl, { zoom, offsetX, offsetY });
+  // Upload cropped + Sony Alpha AI enhanced portrait blob to server with clean dataUrl fallback
+  const uploadPortraitImage = async (sourceUrl, zoom, offsetX, offsetY, enhance, mode) => {
+    const { blob, dataUrl } = await renderCroppedPortraitBlob(sourceUrl, {
+      zoom,
+      offsetX,
+      offsetY,
+      aiEnhance: enhance,
+      aiMode: mode
+    });
     try {
       if (blob) {
         const formData = new FormData();
@@ -276,6 +331,38 @@ export default function AdminModal({
     return dataUrl;
   };
 
+  // Process and upload edited photo explicitly before saving
+  const handleApplyAndUploadEditedPhoto = async () => {
+    if (!rawCropSource) return;
+    setIsUploadingPhoto(true);
+    try {
+      const uploadedUrl = await uploadPortraitImage(
+        rawCropSource,
+        cropZoom,
+        cropOffsetX,
+        cropOffsetY,
+        aiEnhanceEnabled,
+        aiMode
+      );
+      setCandidateForm(prev => ({ ...prev, photo: uploadedUrl }));
+      setRawCropSource(uploadedUrl.replace(/#cropped=1$/, ''));
+      setEnhancedPreviewSource('');
+      setCropZoom(1.0);
+      setCropOffsetX(50);
+      setCropOffsetY(50);
+      setPhotoDirty(false);
+      setCompareOriginal(false);
+      setPhotoNotice(
+        `Foto hasil Crop & ${aiEnhanceEnabled ? 'AI Sony Alpha ' : ''}berhasil diunggah! Klik "${editingCandidate ? 'Simpan Perubahan' : 'Tambahkan Calon'}" di bawah.`
+      );
+    } catch (err) {
+      console.warn('Apply crop upload error:', err);
+      alert('Gagal memproses & mengunggah foto.');
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
   // Submit candidate form (Add or Edit)
   const handleSubmitCandidate = async (e) => {
     e.preventDefault();
@@ -285,12 +372,19 @@ export default function AdminModal({
     }
 
     let finalPhoto = candidateForm.photo;
-    if (isCropActive && rawCropSource) {
+    if (isCropActive && rawCropSource && photoDirty) {
       setIsUploadingPhoto(true);
       try {
-        finalPhoto = await uploadPortraitImage(rawCropSource, cropZoom, cropOffsetX, cropOffsetY);
+        finalPhoto = await uploadPortraitImage(
+          rawCropSource,
+          cropZoom,
+          cropOffsetX,
+          cropOffsetY,
+          aiEnhanceEnabled,
+          aiMode
+        );
       } catch (err) {
-        console.warn('Crop render fallback:', err);
+        console.warn('Crop/AI render fallback:', err);
       } finally {
         setIsUploadingPhoto(false);
       }
@@ -304,7 +398,6 @@ export default function AdminModal({
     };
 
     if (editingCandidate) {
-      // Edit
       const res = await onUpdateCandidate(editingCandidate.id, payload, candidateSubTab);
       if (res?.success) {
         showFeedback(res.message || 'Data calon berhasil diperbarui');
@@ -313,7 +406,6 @@ export default function AdminModal({
         alert(res?.message || 'Gagal memperbarui calon');
       }
     } else {
-      // Add
       const res = await onAddCandidate(payload, candidateSubTab);
       if (res?.success) {
         showFeedback(res.message || `${activeCandidateLabel} baru berhasil ditambahkan`);
@@ -354,12 +446,16 @@ export default function AdminModal({
     reader.onload = () => {
       const dataUrl = String(reader.result || '');
       setRawCropSource(dataUrl);
+      setEnhancedPreviewSource('');
       setCropZoom(1.28);
       setCropOffsetX(50);
       setCropOffsetY(20);
+      setAiEnhanceEnabled(true);
+      setCompareOriginal(false);
       setIsCropActive(true);
+      setPhotoDirty(true);
       setCandidateForm(prev => ({ ...prev, photo: dataUrl }));
-      setPhotoNotice('Atur perbesaran & posisi crop di bawah bila perlu, lalu klik "Simpan Perubahan".');
+      setPhotoNotice('Foto siap di-edit sebelum diunggah: atur Crop, Perbesar (Zoom), dan AI Sony Alpha lalu klik "Upload & Terapkan" atau "Simpan Perubahan".');
       setIsUploadingPhoto(false);
     };
     reader.onerror = () => {
@@ -1946,22 +2042,59 @@ export default function AdminModal({
                 />
               </div>
 
-              {/* Foto Calon: Preview 4:5 proporsional + fitur Upload, Crop & Zoom */}
+              {/* Foto Calon: Studio Edit Foto (Crop, Zoom & AI Sony Alpha sebelum unggah) */}
               <div>
-                <label className="block text-xs font-bold text-slate-200 mb-2">
-                  Foto {activeCandidateLabel} {editingCandidate ? `No. ${editingCandidate.number}` : ''}
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-bold text-slate-200 flex items-center space-x-1.5">
+                    <Camera className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Foto {activeCandidateLabel} {editingCandidate ? `No. ${editingCandidate.number}` : ''}</span>
+                  </label>
+                  {isCropActive && rawCropSource && aiEnhanceEnabled && !compareOriginal && (
+                    <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-[10px] font-bold text-amber-300">
+                      <Sparkles className="w-3 h-3" />
+                      <span>Sony Alpha AI ({aiMode === 'pro' ? 'Ultra Tajam' : 'Natural'})</span>
+                    </span>
+                  )}
+                </div>
 
-                <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700/80 space-y-3">
-                  <div className="flex items-center space-x-4">
-                    <div className={`w-28 h-36 rounded-xl bg-slate-800 overflow-hidden flex-shrink-0 border-2 ${
-                      !isCropActive && isVectorAvatar(candidateForm.photo) ? 'flex items-center justify-center p-1.5' : ''
-                    } ${candidateSubTab === 'mpk' ? 'border-sky-400/60' : 'border-amber-400/60'}`}>
+                <div className="p-3.5 rounded-2xl bg-slate-900/95 border border-slate-700/80 space-y-3.5">
+                  <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+                    {/* Interactive 4:5 Portrait Frame (click & drag to pan) */}
+                    <div
+                      className={`relative w-32 h-40 rounded-xl bg-slate-800 overflow-hidden flex-shrink-0 border-2 select-none ${
+                        isCropActive && rawCropSource ? 'cursor-grab active:cursor-grabbing' : ''
+                      } ${
+                        !isCropActive && isVectorAvatar(candidateForm.photo) ? 'flex items-center justify-center p-1.5' : ''
+                      } ${candidateSubTab === 'mpk' ? 'border-sky-400/70' : 'border-amber-400/70'}`}
+                      title={isCropActive && rawCropSource ? 'Klik & geser foto untuk mengatur posisi crop' : ''}
+                      onPointerDown={(ev) => {
+                        if (!isCropActive || !rawCropSource) return;
+                        ev.currentTarget.setPointerCapture(ev.pointerId);
+                        dragPanRef.current = {
+                          startX: ev.clientX,
+                          startY: ev.clientY,
+                          origX: cropOffsetX,
+                          origY: cropOffsetY
+                        };
+                      }}
+                      onPointerMove={(ev) => {
+                        if (!dragPanRef.current) return;
+                        const dx = ev.clientX - dragPanRef.current.startX;
+                        const dy = ev.clientY - dragPanRef.current.startY;
+                        setCropOffsetX(Math.max(0, Math.min(100, Math.round(dragPanRef.current.origX - dx * 0.45))));
+                        setCropOffsetY(Math.max(0, Math.min(100, Math.round(dragPanRef.current.origY - dy * 0.45))));
+                        setPhotoDirty(true);
+                      }}
+                      onPointerUp={() => {
+                        dragPanRef.current = null;
+                      }}
+                    >
                       {isCropActive && rawCropSource ? (
                         <img
-                          src={rawCropSource}
-                          alt={candidateForm.name || 'Preview Crop Foto'}
-                          className="w-full h-full object-cover"
+                          src={!compareOriginal && aiEnhanceEnabled && enhancedPreviewSource ? enhancedPreviewSource : rawCropSource}
+                          alt={candidateForm.name || 'Preview Crop & AI Foto'}
+                          draggable={false}
+                          className="w-full h-full object-cover pointer-events-none"
                           style={{
                             objectPosition: `${cropOffsetX}% ${cropOffsetY}%`,
                             transform: `scale(${cropZoom})`,
@@ -1975,26 +2108,39 @@ export default function AdminModal({
                           className={getCandidatePhotoImgClass(candidateForm.photo)}
                         />
                       )}
+
+                      {isEnhancingPreview && (
+                        <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center text-[10px] font-bold text-amber-300">
+                          Memproses AI...
+                        </div>
+                      )}
+                      {isCropActive && rawCropSource && (
+                        <div className="absolute bottom-1 inset-x-1 text-center pointer-events-none">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-950/75 text-[9px] text-slate-200 font-semibold">
+                            Geser Foto • {cropZoom.toFixed(1)}x
+                          </span>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex-1 min-w-0 space-y-2">
+                    <div className="flex-1 min-w-0 w-full space-y-2.5 text-center sm:text-left">
                       <div>
                         <p className="text-xs font-bold text-white truncate">
                           {candidateForm.name || activeCandidateLabel}
                         </p>
-                        <p className="text-[11px] text-slate-400 leading-snug">
-                          Unggah foto resmi lalu atur Zoom & Crop agar wajah dan seragam calon tampil besar, jelas, dan proporsional.
+                        <p className="text-[11px] text-slate-400 leading-snug mt-0.5">
+                          Pilih file foto lalu atur <strong className="text-slate-200">Crop, Perbesar</strong>, dan <strong className="text-amber-300">AI Sony Alpha</strong> sebelum disimpan.
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap justify-center sm:justify-start gap-2">
                         <label className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl font-bold text-xs cursor-pointer transition-all shadow-md ${isUploadingPhoto ? 'opacity-60 pointer-events-none' : ''
                           } ${candidateSubTab === 'mpk'
                             ? 'bg-sky-500 hover:bg-sky-400 text-slate-950'
                             : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
                           }`}>
                           <Upload className="w-3.5 h-3.5" />
-                          <span>{isUploadingPhoto ? 'Memproses...' : 'Upload Foto Calon'}</span>
+                          <span>{isUploadingPhoto ? 'Memproses...' : 'Pilih / Upload Foto'}</span>
                           <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                         </label>
 
@@ -2009,41 +2155,110 @@ export default function AdminModal({
                             }}
                             className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl font-bold text-xs border transition-all ${
                               isCropActive
-                                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
+                                ? 'bg-slate-800 hover:bg-slate-700 border-amber-400/50 text-amber-300'
                                 : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
                             }`}
                           >
                             <Crop className="w-3.5 h-3.5" />
-                            <span>{isCropActive ? 'Crop Aktif' : 'Atur Crop & Zoom'}</span>
+                            <span>{isCropActive ? 'Tutup Editor' : 'Edit Crop & AI'}</span>
                           </button>
                         )}
                       </div>
+
+                      {/* Sony Alpha AI Enhancement Controls */}
+                      {isCropActive && rawCropSource && (
+                        <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAiEnhanceEnabled(prev => !prev);
+                              setPhotoDirty(true);
+                            }}
+                            className={`inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg font-bold border transition-all ${
+                              aiEnhanceEnabled
+                                ? 'bg-gradient-to-r from-amber-500/20 to-sky-500/20 border-amber-400/60 text-amber-200'
+                                : 'bg-slate-800 border-slate-700 text-slate-400'
+                            }`}
+                          >
+                            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                            <span>AI Sony Alpha: {aiEnhanceEnabled ? 'AKTIF' : 'OFF'}</span>
+                          </button>
+
+                          {aiEnhanceEnabled && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => { setAiMode('natural'); setPhotoDirty(true); }}
+                                className={`px-2 py-1.5 rounded-lg font-semibold border transition-all ${
+                                  aiMode === 'natural'
+                                    ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
+                                    : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
+                                }`}
+                              >
+                                Natural Studio
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { setAiMode('pro'); setPhotoDirty(true); }}
+                                className={`px-2 py-1.5 rounded-lg font-semibold border transition-all ${
+                                  aiMode === 'pro'
+                                    ? 'bg-sky-500/20 border-sky-400/60 text-sky-300'
+                                    : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
+                                }`}
+                              >
+                                Ultra Tajam (GM)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setCompareOriginal(prev => !prev)}
+                                className={`px-2 py-1.5 rounded-lg font-semibold border transition-all ${
+                                  compareOriginal
+                                    ? 'bg-rose-500/20 border-rose-400/60 text-rose-200'
+                                    : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+                                }`}
+                              >
+                                {compareOriginal ? 'Menampilkan Asli' : 'Bandingkan Asli'}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 
                   {/* Interactive Crop & Zoom Sliders */}
                   {isCropActive && rawCropSource && (
                     <div className="pt-3 border-t border-slate-800 space-y-2.5 text-[11px]">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold text-amber-300 flex items-center space-x-1.5">
                           <ZoomIn className="w-3.5 h-3.5" />
-                          <span>Zoom & Posisi Crop Foto (4:5 Proporsional)</span>
+                          <span>Crop & Perbesar Foto (4:5 Potret)</span>
                         </span>
-                        <div className="flex items-center space-x-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => { setCropZoom(1.3); setCropOffsetX(50); setCropOffsetY(20); }}
+                            onClick={() => { setCropZoom(1.3); setCropOffsetX(50); setCropOffsetY(20); setPhotoDirty(true); }}
                             className="px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-semibold"
                           >
                             Auto Portrait
                           </button>
                           <button
                             type="button"
-                            onClick={() => { setCropZoom(1.0); setCropOffsetX(50); setCropOffsetY(50); }}
+                            onClick={() => { setCropZoom(1.0); setCropOffsetX(50); setCropOffsetY(50); setPhotoDirty(true); }}
                             className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold"
                           >
                             Reset 1.0x
                           </button>
+                          {photoDirty && (
+                            <button
+                              type="button"
+                              onClick={handleApplyAndUploadEditedPhoto}
+                              disabled={isUploadingPhoto}
+                              className="px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold transition-all"
+                            >
+                              {isUploadingPhoto ? 'Mengunggah...' : '✓ Upload Hasil Edit'}
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -2056,10 +2271,10 @@ export default function AdminModal({
                           <input
                             type="range"
                             min="1"
-                            max="2.5"
+                            max="3"
                             step="0.05"
                             value={cropZoom}
-                            onChange={(e) => setCropZoom(parseFloat(e.target.value))}
+                            onChange={(e) => { setCropZoom(parseFloat(e.target.value)); setPhotoDirty(true); }}
                             className="w-full accent-amber-400 cursor-pointer"
                           />
                         </label>
@@ -2075,7 +2290,7 @@ export default function AdminModal({
                             max="100"
                             step="1"
                             value={cropOffsetX}
-                            onChange={(e) => setCropOffsetX(parseInt(e.target.value, 10))}
+                            onChange={(e) => { setCropOffsetX(parseInt(e.target.value, 10)); setPhotoDirty(true); }}
                             className="w-full accent-sky-400 cursor-pointer"
                           />
                         </label>
@@ -2091,7 +2306,7 @@ export default function AdminModal({
                             max="100"
                             step="1"
                             value={cropOffsetY}
-                            onChange={(e) => setCropOffsetY(parseInt(e.target.value, 10))}
+                            onChange={(e) => { setCropOffsetY(parseInt(e.target.value, 10)); setPhotoDirty(true); }}
                             className="w-full accent-sky-400 cursor-pointer"
                           />
                         </label>
