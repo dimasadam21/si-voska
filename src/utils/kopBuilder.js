@@ -1,6 +1,10 @@
 import {
   Paragraph,
+  Table,
+  TableRow,
+  TableCell,
   TextRun,
+  WidthType,
   AlignmentType,
   BorderStyle,
   ImageRun
@@ -99,4 +103,71 @@ export function buildOfficialKopChildren(kopImageBytes) {
       spacing: { after: 180 }
     })
   ];
+}
+
+function createSignatureCell(roleTitle, personName, idText, widthPercent = 50) {
+  return new TableCell({
+    width: { size: widthPercent, type: WidthType.PERCENTAGE },
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        children: [new TextRun({ text: roleTitle, font: 'Times New Roman', size: 22 })]
+      }),
+      new Paragraph({
+        spacing: { before: 720 },
+        alignment: AlignmentType.LEFT,
+        children: [new TextRun({ text: personName, font: 'Times New Roman', size: 22 })]
+      }),
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        children: [new TextRun({ text: idText, font: 'Times New Roman', size: 22 })]
+      })
+    ]
+  });
+}
+
+/**
+ * Membangun tabel tanda tangan pengesahan resmi Berita Acara Pemilos SMKN 1 Magelang.
+ */
+export function buildOfficialSignatureTable() {
+  const noBorder = { style: BorderStyle.NONE };
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: {
+      top: noBorder,
+      bottom: noBorder,
+      left: noBorder,
+      right: noBorder,
+      insideHorizontal: noBorder,
+      insideVertical: noBorder
+    },
+    rows: [
+      new TableRow({
+        children: [
+          createSignatureCell('Ketua Panitia', 'Ahmad Syarifudin', 'NIS 2525942', 55),
+          createSignatureCell('Pembina OSIS', 'Asriati Dwi Nur Setyaningrum, S.Pd.', 'NIP 19930407 202421 2 026', 45)
+        ]
+      }),
+      new TableRow({
+        children: [
+          new TableCell({
+            columnSpan: 2,
+            children: [
+              new Paragraph({
+                spacing: { before: 180, after: 80 },
+                alignment: AlignmentType.CENTER,
+                children: [new TextRun({ text: 'Mengetahui,', font: 'Times New Roman', size: 22 })]
+              })
+            ]
+          })
+        ]
+      }),
+      new TableRow({
+        children: [
+          createSignatureCell('Kepala SMK Negeri 1 Magelang', 'Drs. Tokhibin, M.Pd.', 'NIP 19680911 200501 1 007', 55),
+          createSignatureCell('Waka Kesiswaan', 'Morlan Purba Sibarani, S.Pd., M.Si.', 'NIP 19700504 200701 1 020', 45)
+        ]
+      })
+    ]
+  });
 }

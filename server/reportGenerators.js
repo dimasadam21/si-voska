@@ -17,7 +17,7 @@ import {
   ShadingType,
   ImageRun
 } from 'docx';
-import { buildOfficialKopChildren } from '../src/utils/kopBuilder.js';
+import { buildOfficialKopChildren, buildOfficialSignatureTable } from '../src/utils/kopBuilder.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -518,48 +518,19 @@ export async function generateWordBuffer(votes, db) {
         })
       ]
     }),
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: {
-        top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE },
-        left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE },
-        insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE }
-      },
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
-              children: [
-                new Paragraph({ alignment: AlignmentType.CENTER, children: [ new TextRun({ text: "Mengetahui,\nKetua KPU Pemilos SKANISA", font: "Times New Roman", size: 20, bold: true }) ] }),
-                new Paragraph({ spacing: { before: 700 }, alignment: AlignmentType.CENTER, children: [ new TextRun({ text: "( ................................................ )", font: "Times New Roman", size: 20 }) ] }),
-                new Paragraph({ alignment: AlignmentType.CENTER, children: [ new TextRun({ text: "NIS. Ketua Panitia", font: "Times New Roman", size: 18 }) ] })
-              ]
-            }),
-            new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
-              children: [
-                new Paragraph({ alignment: AlignmentType.CENTER, children: [ new TextRun({ text: "Magelang, " + new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + "\nKetua Pembina OSIS", font: "Times New Roman", size: 20, bold: true }) ] }),
-                new Paragraph({ spacing: { before: 700 }, alignment: AlignmentType.CENTER, children: [ new TextRun({ text: "( ................................................ )", font: "Times New Roman", size: 20 }) ] }),
-                new Paragraph({ alignment: AlignmentType.CENTER, children: [ new TextRun({ text: "NIP. Pembina OSIS", font: "Times New Roman", size: 18 }) ] })
-              ]
-            })
-          ]
-        }),
-        new TableRow({
-          children: [
-            new TableCell({
-              columnSpan: 2,
-              children: [
-                new Paragraph({ spacing: { before: 180 }, alignment: AlignmentType.CENTER, children: [ new TextRun({ text: "Mengesahkan,\nKepala SMK Negeri 1 Magelang", font: "Times New Roman", size: 20, bold: true }) ] }),
-                new Paragraph({ spacing: { before: 700 }, alignment: AlignmentType.CENTER, children: [ new TextRun({ text: "Drs. Wawan Mulyanto, M.Pd.", font: "Times New Roman", size: 22, bold: true, underline: {} }) ] }),
-                new Paragraph({ alignment: AlignmentType.CENTER, children: [ new TextRun({ text: "NIP. 19680512 199412 1 002", font: "Times New Roman", size: 20 }) ] })
-              ]
-            })
-          ]
+    new Paragraph({
+      alignment: AlignmentType.JUSTIFY,
+      spacing: { before: 120, after: 200 },
+      children: [
+        new TextRun({
+          text: `Demikian Berita Acara Rekapitulasi Hasil Pemilos SMKN 1 Magelang ini dibuat dengan sebenar-benarnya sebagai dokumen sah ketetapan pemilihan umum sekolah.`,
+          font: "Times New Roman",
+          size: 22,
+          italics: true
         })
       ]
-    })
+    }),
+    buildOfficialSignatureTable()
   );
 
   const doc = new Document({
