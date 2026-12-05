@@ -272,12 +272,7 @@ export default function App() {
       }
 
       if (resStudents?.success) {
-        const baseStudents = serverlessMode
-          ? (readLocalJson(LOCAL_STUDENTS_KEY, null) || resStudents.students || [])
-          : (resStudents.students || []);
-        if (serverlessMode && includeStudents) {
-          saveLocalJson(LOCAL_STUDENTS_KEY, baseStudents);
-        }
+        const baseStudents = resStudents.students || [];
         const votedSet = new Set([
           ...((effectiveVotes || []).map(v => makeVoterKey(v.voterName, v.voterClass))),
           ...readLocalVotedKeys()
@@ -595,6 +590,7 @@ export default function App() {
         onOpenAdmin={() => {
           setHasOpenedAdmin(true);
           setIsAdminOpen(true);
+          fetchData({ includeStudents: false });
         }}
         votingOpen={settings.votingOpen}
       />
