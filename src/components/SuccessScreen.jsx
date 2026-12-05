@@ -81,8 +81,9 @@ export default function SuccessScreen({ voter, quote, quoteDuration = 3, onReset
         </div>
 
         {/* Main Heading */}
-        <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white font-serif tracking-wide mb-0.5 sm:mb-1 flex-shrink-0">
-          Terima Kasih, <span className="gold-gradient-text">{voter?.name || 'Siswa SKANISA'}</span>!
+        <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white font-serif tracking-wide text-center leading-snug mb-1 flex-shrink-0">
+          <span className="block">Terima Kasih</span>
+          <span className="block gold-gradient-text mt-0.5">{voter?.name || 'Siswa SKANISA'}</span>
         </h2>
         
         <p className="text-xs sm:text-sm text-sky-300 font-semibold mb-3 sm:mb-4 flex-shrink-0">
