@@ -97,7 +97,10 @@ function loadData() {
 function saveData(data) {
   try {
     const targetFile = IS_VERCEL ? VERCEL_TMP_FILE : DATA_FILE;
-    fs.writeFileSync(targetFile, JSON.stringify(data, null, 2), 'utf-8');
+    const tempFile = `${targetFile}.tmp`;
+    const serialized = JSON.stringify(data);
+    fs.writeFileSync(tempFile, serialized, 'utf-8');
+    fs.renameSync(tempFile, targetFile);
   } catch (err) {
     console.error('Error saving data file:', err);
   }
