@@ -1,17 +1,19 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import Navbar from './components/Navbar';
 import WelcomeScreen from './components/WelcomeScreen';
 import VotingScreen from './components/VotingScreen';
 import SuccessScreen from './components/SuccessScreen';
-import AdminModal from './components/AdminModal';
 import { defaultStudents } from '../server/studentsData.js';
 import { defaultData } from '../server/defaultData.js';
+
+const AdminModal = lazy(() => import('./components/AdminModal'));
 
 const LOCAL_VOTED_STORAGE_KEY = 'si_voska_voted_keys';
 const LOCAL_ADMIN_PIN_KEY = 'si_voska_admin_pin';
 const LOCAL_VOTES_KEY = 'si_voska_votes';
 const LOCAL_SETTINGS_KEY = 'si_voska_settings';
 const LOCAL_RESET_AT_KEY = 'si_voska_reset_at';
+const LOCAL_STUDENTS_KEY = 'si_voska_students';
 const LOCAL_CANDIDATES_KEYS = {
   osis: 'si_voska_osis_candidates',
   mpk: 'si_voska_mpk_candidates'
@@ -103,6 +105,7 @@ export default function App() {
   const [currentView, setCurrentView] = useState('welcome'); // 'welcome' | 'voting' | 'success'
   const [activeVoter, setActiveVoter] = useState(null); // { name: '', className: '' }
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [hasOpenedAdmin, setHasOpenedAdmin] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localVotedKeys, setLocalVotedKeys] = useState(() => readLocalVotedKeys());
   const [isServerless, setIsServerless] = useState(false);
@@ -167,7 +170,10 @@ export default function App() {
 
   const [candidates, setCandidates] = useState(() => readLocalCandidates('osis') || defaultData.candidates || []);
   const [mpkCandidates, setMpkCandidates] = useState(() => readLocalCandidates('mpk') || defaultData.mpkCandidates || []);
-  const [students, setStudents] = useState(defaultStudents || []);
+  const [students, setStudents] = useState(() => {
+    const localStudents = readLocalJson(LOCAL_STUDENTS_KEY, null);
+    return Array.isArray(localStudents) && localStudents.length > 0 ? localStudents : (defaultStudents || []);
+  });
   const [votes, setVotes] = useState(() => {
     const localVotes = readLocalJson(LOCAL_VOTES_KEY, []);
     return Array.isArray(localVotes) ? localVotes : [];
@@ -181,17 +187,19 @@ export default function App() {
     )
   );
 
-  // Fetch all data from backend API (preserving device persistence when running on Vercel Serverless)
-  const fetchData = useCallback(async () => {
+  // Sync data from backend API cleanly (skips heavy 1,789-student DPT fetch on routine background polls)
+  const fetchData = useCallback(async ({ includeStudents = false } = {}) => {
     try {
-      const [resSettings, resCandidates, resMpkCandidates, resStats, resVotes, resStudents] = await Promise.all([
+      const requests = [
         fetch('/api/settings').then(r => r.json()).catch(() => null),
         fetch('/api/candidates').then(r => r.json()).catch(() => null),
         fetch('/api/mpk-candidates').then(r => r.json()).catch(() => null),
         fetch('/api/stats').then(r => r.json()).catch(() => null),
         fetch('/api/votes').then(r => r.json()).catch(() => null),
-        fetch('/api/students').then(r => r.json()).catch(() => null)
-      ]);
+        includeStudents ? fetch('/api/students').then(r => r.json()).catch(() => null) : Promise.resolve(null)
+      ];
+
+      const [resSettings, resCandidates, resMpkCandidates, resStats, resVotes, resStudents] = await Promise.all(requests);
 
       const serverlessMode = Boolean(
         resSettings?.isServerless ||
@@ -241,7 +249,15 @@ export default function App() {
       }
 
       if (effectiveVotes) {
-        setVotes(effectiveVotes);
+        setVotes(prev => {
+          if (
+            prev.length === effectiveVotes.length &&
+            prev[prev.length - 1]?.id === effectiveVotes[effectiveVotes.length - 1]?.id
+          ) {
+            return prev;
+          }
+          return effectiveVotes;
+        });
       }
 
       if (serverlessMode && effectiveVotes) {
@@ -256,36 +272,56 @@ export default function App() {
       }
 
       if (resStudents?.success) {
-        if (serverlessMode && effectiveVotes) {
-          const votedSet = new Set([
-            ...effectiveVotes.map(v => makeVoterKey(v.voterName, v.voterClass)),
-            ...readLocalVotedKeys()
-          ]);
-          setStudents((resStudents.students || []).map(s => ({
-            ...s,
-            hasVoted: votedSet.has(makeVoterKey(s.name, s.className))
-          })));
-        } else {
-          setStudents(resStudents.students);
+        const baseStudents = serverlessMode
+          ? (readLocalJson(LOCAL_STUDENTS_KEY, null) || resStudents.students || [])
+          : (resStudents.students || []);
+        if (serverlessMode && includeStudents) {
+          saveLocalJson(LOCAL_STUDENTS_KEY, baseStudents);
         }
+        const votedSet = new Set([
+          ...((effectiveVotes || []).map(v => makeVoterKey(v.voterName, v.voterClass))),
+          ...readLocalVotedKeys()
+        ]);
+        setStudents(baseStudents.map(s => ({
+          ...s,
+          hasVoted: serverlessMode ? votedSet.has(makeVoterKey(s.name, s.className)) : Boolean(s.hasVoted)
+        })));
+      } else if (effectiveVotes) {
+        // Update hasVoted flags in memory in O(N) without re-downloading 1,789 student rows
+        const votedSet = new Set([
+          ...effectiveVotes.map(v => makeVoterKey(v.voterName, v.voterClass)),
+          ...readLocalVotedKeys()
+        ]);
+        setStudents(prev => prev.map(s => {
+          const nextVoted = votedSet.has(makeVoterKey(s.name, s.className));
+          return Boolean(s.hasVoted) === nextVoted ? s : { ...s, hasVoted: nextVoted };
+        }));
       }
     } catch (err) {
       console.warn('Backend API sync notice:', err);
     }
   }, []);
 
+  // Fetch initial full data once on mount
   useEffect(() => {
-    fetchData();
-    // Poll stats periodically (every 5 seconds) to keep quick count live
-    const interval = setInterval(fetchData, 5000);
-    return () => clearInterval(interval);
+    fetchData({ includeStudents: true });
   }, [fetchData]);
+
+  // Adaptive background polling: fast (5s) when Admin Panel is open, relaxed (20s) on Welcome screen, paused while voting
+  useEffect(() => {
+    if (currentView === 'voting') return undefined;
+    const pollMs = isAdminOpen ? 5000 : 20000;
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchData({ includeStudents: false });
+    }, pollMs);
+    return () => clearInterval(interval);
+  }, [fetchData, currentView, isAdminOpen]);
 
   // Handle start voting from WelcomeScreen
   const handleStartVoting = (voterData) => {
     setActiveVoter(voterData);
     setCurrentView('voting');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Handle back to Welcome from VotingScreen
@@ -360,8 +396,10 @@ export default function App() {
         isServerlessRef.current = serverlessFlag;
         setIsServerless(serverlessFlag);
         recordVoteLocally(data.vote || buildVotePayload(data.voteId), serverlessFlag);
-        await fetchData();
         setCurrentView('success');
+        if (!serverlessFlag) {
+          fetchData({ includeStudents: false });
+        }
       } else {
         alert(data.message || 'Terjadi kesalahan saat mencatat suara.');
       }
@@ -378,7 +416,6 @@ export default function App() {
   const handleResetToWelcome = () => {
     setActiveVoter(null);
     setCurrentView('welcome');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Admin action: update settings (quote, DPT, adminPin, etc.)
@@ -555,7 +592,10 @@ export default function App() {
 
       {/* Universal Top Navigation */}
       <Navbar
-        onOpenAdmin={() => setIsAdminOpen(true)}
+        onOpenAdmin={() => {
+          setHasOpenedAdmin(true);
+          setIsAdminOpen(true);
+        }}
         votingOpen={settings.votingOpen}
       />
 
@@ -593,28 +633,32 @@ export default function App() {
         )}
       </main>
 
-      {/* Admin Modal */}
-      <AdminModal
-        isOpen={isAdminOpen}
-        onClose={() => setIsAdminOpen(false)}
-        settings={settings}
-        candidates={candidates}
-        mpkCandidates={mpkCandidates}
-        stats={stats}
-        votes={votes}
-        students={students}
-        localVotedKeys={localVotedKeys}
-        onUpdateSettings={handleUpdateSettings}
-        onAddCandidate={handleAddCandidate}
-        onUpdateCandidate={handleUpdateCandidate}
-        onDeleteCandidate={handleDeleteCandidate}
-        onResetVotes={handleResetVotes}
-        onSeedVotes={handleSeedVotes}
-        onRefreshData={fetchData}
-        onClearLocalVotes={clearAllLocalVotedKeys}
-        onClearSingleLocalVote={clearSingleLocalVotedKey}
-        isServerless={isServerless}
-      />
+      {/* Admin Modal (Lazy loaded so voter initial bundle stays tiny & fast) */}
+      {hasOpenedAdmin && (
+        <Suspense fallback={null}>
+          <AdminModal
+            isOpen={isAdminOpen}
+            onClose={() => setIsAdminOpen(false)}
+            settings={settings}
+            candidates={candidates}
+            mpkCandidates={mpkCandidates}
+            stats={stats}
+            votes={votes}
+            students={students}
+            localVotedKeys={localVotedKeys}
+            onUpdateSettings={handleUpdateSettings}
+            onAddCandidate={handleAddCandidate}
+            onUpdateCandidate={handleUpdateCandidate}
+            onDeleteCandidate={handleDeleteCandidate}
+            onResetVotes={handleResetVotes}
+            onSeedVotes={handleSeedVotes}
+            onRefreshData={() => fetchData({ includeStudents: true })}
+            onClearLocalVotes={clearAllLocalVotedKeys}
+            onClearSingleLocalVote={clearSingleLocalVotedKey}
+            isServerless={isServerless}
+          />
+        </Suspense>
+      )}
 
     </div>
   );

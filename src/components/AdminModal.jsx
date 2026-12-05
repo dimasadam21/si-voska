@@ -6,7 +6,6 @@ import {
   Plus, Upload, Image as ImageIcon, Clock, Search, UserPlus,
   ChevronLeft, ChevronRight, UserCheck, RotateCcw
 } from 'lucide-react';
-import { exportVotesToExcel, exportReportToWord, formatIndonesianDate } from '../utils/exportUtils';
 
 const ALL_CLASS_OPTIONS = [
   'X DKV A', 'X DKV B', 'X DPIB', 'X TAV', 'X TEI A', 'X TEI B', 'X TITL A', 'X TITL B', 'X TITL C',
