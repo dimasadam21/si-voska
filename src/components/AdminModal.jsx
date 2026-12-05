@@ -918,8 +918,8 @@ export default function AdminModal({
                         type="button"
                         onClick={() => setCandidateSubTab('osis')}
                         className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${candidateSubTab === 'osis'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
-                            : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                          : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
                           }`}
                       >
                         <Award className="w-4 h-4" />
@@ -930,8 +930,8 @@ export default function AdminModal({
                         type="button"
                         onClick={() => setCandidateSubTab('mpk')}
                         className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${candidateSubTab === 'mpk'
-                            ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm'
-                            : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
+                          ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm'
+                          : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
                           }`}
                       >
                         <Award className="w-4 h-4" />
@@ -943,8 +943,8 @@ export default function AdminModal({
                       type="button"
                       onClick={() => handleOpenAddCandidate(candidateSubTab)}
                       className={`px-4 py-2 rounded-xl text-slate-950 font-extrabold text-xs uppercase tracking-wider flex items-center space-x-2 transition-all ${candidateSubTab === 'mpk'
-                          ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-glow-blue'
-                          : 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 shadow-glow-gold'
+                        ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-glow-blue'
+                        : 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 shadow-glow-gold'
                         }`}
                     >
                       <Plus className="w-4 h-4" />
@@ -986,8 +986,8 @@ export default function AdminModal({
 
                             <div className="flex-1 min-w-0">
                               <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border mb-1 ${candidateSubTab === 'mpk'
-                                  ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
-                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                                : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                                 }`}>
                                 {activeCandidateLabel} No. {c.number}
                               </span>
@@ -1039,8 +1039,8 @@ export default function AdminModal({
                         type="button"
                         onClick={() => { setVoterSubTab('dpt'); setStudentPage(1); }}
                         className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${voterSubTab === 'dpt'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
-                            : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                          : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
                           }`}
                       >
                         <Users className="w-3.5 h-3.5" />
@@ -1051,8 +1051,8 @@ export default function AdminModal({
                         type="button"
                         onClick={() => setVoterSubTab('votes')}
                         className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${voterSubTab === 'votes'
-                            ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm'
-                            : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
+                          ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm'
+                          : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-slate-700/60'
                           }`}
                       >
                         <BarChart3 className="w-3.5 h-3.5" />
@@ -1063,8 +1063,8 @@ export default function AdminModal({
                         type="button"
                         onClick={() => setVoterSubTab('reset')}
                         className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${voterSubTab === 'reset'
-                            ? 'bg-rose-500/25 text-rose-300 border border-rose-500/50 shadow-sm'
-                            : 'bg-slate-800/60 text-slate-400 hover:text-rose-300 border border-slate-700/60'
+                          ? 'bg-rose-500/25 text-rose-300 border border-rose-500/50 shadow-sm'
+                          : 'bg-slate-800/60 text-slate-400 hover:text-rose-300 border border-slate-700/60'
                           }`}
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-rose-400" />
@@ -1932,9 +1932,8 @@ export default function AdminModal({
                 </label>
 
                 <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700/80 flex items-center space-x-4">
-                  <div className={`w-20 h-24 rounded-xl bg-slate-800 overflow-hidden flex-shrink-0 border-2 p-1 ${
-                    candidateSubTab === 'mpk' ? 'border-sky-400/60' : 'border-amber-400/60'
-                  }`}>
+                  <div className={`w-20 h-24 rounded-xl bg-slate-800 overflow-hidden flex-shrink-0 border-2 p-1 ${candidateSubTab === 'mpk' ? 'border-sky-400/60' : 'border-amber-400/60'
+                    }`}>
                     <img
                       src={candidateForm.photo}
                       alt={candidateForm.name || 'Foto Calon'}
@@ -1952,13 +1951,11 @@ export default function AdminModal({
                       </p>
                     </div>
 
-                    <label className={`inline-flex items-center space-x-2 px-3.5 py-2 rounded-xl font-bold text-xs cursor-pointer transition-all shadow-md ${
-                      isUploadingPhoto ? 'opacity-60 pointer-events-none' : ''
-                    } ${
-                      candidateSubTab === 'mpk'
+                    <label className={`inline-flex items-center space-x-2 px-3.5 py-2 rounded-xl font-bold text-xs cursor-pointer transition-all shadow-md ${isUploadingPhoto ? 'opacity-60 pointer-events-none' : ''
+                      } ${candidateSubTab === 'mpk'
                         ? 'bg-sky-500 hover:bg-sky-400 text-slate-950'
                         : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-                    }`}>
+                      }`}>
                       <Upload className="w-3.5 h-3.5" />
                       <span>{isUploadingPhoto ? 'Mengunggah Foto...' : 'Upload Foto Calon'}</span>
                       <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
