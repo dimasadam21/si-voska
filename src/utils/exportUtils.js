@@ -13,6 +13,7 @@ import {
   ShadingType,
   ImageRun
 } from 'docx';
+import { buildOfficialKopChildren } from './kopBuilder.js';
 
 /**
  * Format date to Indonesian formal format
@@ -287,81 +288,21 @@ export async function exportReportToWord(votes, stats, settings) {
   const sortedMpkCandidates = [...(stats.mpkCandidateStats || [])].sort((a, b) => b.count - a.count);
   const mpkWinner = sortedMpkCandidates[0] || null;
 
-  // Generate visual chart image bytes
+  // Generate visual chart image bytes & load official Kop image
   const chartImageBytes = generateChartImageBrowser(sortedCandidates, stats.totalVotes || 0);
+  let kopImageBytes = null;
+  try {
+    const resKop = await fetch('/assets/images/kop-smkn1.jpg');
+    if (resKop.ok) {
+      kopImageBytes = new Uint8Array(await resKop.arrayBuffer());
+    }
+  } catch (err) {
+    console.warn('Kop image load skipped:', err.message);
+  }
 
   const docChildren = [
     // KOP SURAT RESMI SMKN 1 MAGELANG
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: "PEMERINTAH PROVINSI JAWA TENGAH",
-          font: "Times New Roman",
-          size: 22,
-          bold: true
-        })
-      ]
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: "DINAS PENDIDIKAN DAN KEBUDAYAAN",
-          font: "Times New Roman",
-          size: 24,
-          bold: true
-        })
-      ]
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: "SEKOLAH MENENGAH KEJURUAN NEGERI 1 MAGELANG",
-          font: "Times New Roman",
-          size: 26,
-          bold: true,
-          color: "075985"
-        })
-      ]
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: "Jl. Cawang No. 2, Magelang Selatan, Kota Magelang 56122 | Telp: (0293) 362243",
-          font: "Times New Roman",
-          size: 18,
-          italics: true
-        })
-      ]
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: "Website: https://smkn1magelang.sch.id | Email: info@smkn1magelang.sch.id",
-          font: "Times New Roman",
-          size: 18,
-          italics: true
-        })
-      ]
-    }),
-
-    // Garis ganda pembatas kop surat
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      border: {
-        bottom: {
-          color: "000000",
-          space: 1,
-          value: BorderStyle.DOUBLE,
-          size: 18
-        }
-      },
-      spacing: { after: 180 }
-    }),
+    ...buildOfficialKopChildren(kopImageBytes),
 
     // JUDUL RESMI
     new Paragraph({

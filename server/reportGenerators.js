@@ -1,5 +1,8 @@
 import * as XLSX from 'xlsx';
 import sharp from 'sharp';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import {
   Document,
   Packer,
@@ -14,6 +17,10 @@ import {
   ShadingType,
   ImageRun
 } from 'docx';
+import { buildOfficialKopChildren } from '../src/utils/kopBuilder.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 /**
  * Format date to Indonesian formal format
@@ -260,48 +267,21 @@ export async function generateWordBuffer(votes, db) {
   const sortedMpkCandidates = [...mpkCandidateStats].sort((a, b) => b.count - a.count);
   const mpkWinner = sortedMpkCandidates[0] || null;
 
-  // Generate chart image buffer
+  // Generate chart image buffer & load official Kop image
   const chartImageBuffer = await generateChartImageBuffer(sortedCandidates, totalVotes);
+  let kopImageBuffer = null;
+  try {
+    const kopPath = path.join(__dirname, '..', 'public', 'assets', 'images', 'kop-smkn1.jpg');
+    if (fs.existsSync(kopPath)) {
+      kopImageBuffer = fs.readFileSync(kopPath);
+    }
+  } catch (err) {
+    console.warn('Kop image load skipped:', err.message);
+  }
 
   const docChildren = [
     // KOP SURAT RESMI SMKN 1 MAGELANG
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({ text: "PEMERINTAH PROVINSI JAWA TENGAH", font: "Times New Roman", size: 22, bold: true })
-      ]
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({ text: "DINAS PENDIDIKAN DAN KEBUDAYAAN", font: "Times New Roman", size: 24, bold: true })
-      ]
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({ text: "SEKOLAH MENENGAH KEJURUAN NEGERI 1 MAGELANG", font: "Times New Roman", size: 26, bold: true, color: "075985" })
-      ]
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({ text: "Jl. Cawang No. 2, Magelang Selatan, Kota Magelang 56122 | Telp: (0293) 362243", font: "Times New Roman", size: 18, italics: true })
-      ]
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({ text: "Website: https://smkn1magelang.sch.id | Email: info@smkn1magelang.sch.id", font: "Times New Roman", size: 18, italics: true })
-      ]
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      border: {
-        bottom: { color: "000000", space: 1, value: BorderStyle.DOUBLE, size: 18 }
-      },
-      spacing: { after: 180 }
-    }),
+    ...buildOfficialKopChildren(kopImageBuffer),
 
     // JUDUL RESMI
     new Paragraph({
