@@ -411,8 +411,8 @@ export async function exportReportToWord(votes, stats, settings) {
           new ImageRun({
             data: chartImageBytes,
             transformation: {
-              width: 550,
-              height: 270
+              width: 601,
+              height: 295
             }
           })
         ]
@@ -574,6 +574,7 @@ export async function exportReportToWord(votes, stats, settings) {
 
     // PENUTUP & TANDA TANGAN
     new Paragraph({
+      alignment: AlignmentType.JUSTIFY,
       spacing: { before: 180, after: 80 },
       children: [
         new TextRun({

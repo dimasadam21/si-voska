@@ -26,8 +26,8 @@ export function buildOfficialKopChildren(kopImageBytes) {
             data: kopImageBytes,
             type: 'jpg',
             transformation: {
-              width: 590,
-              height: 145
+              width: 601,
+              height: 125
             }
           })
         ]

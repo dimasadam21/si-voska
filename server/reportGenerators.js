@@ -363,8 +363,8 @@ export async function generateWordBuffer(votes, db) {
           new ImageRun({
             data: chartImageBuffer,
             transformation: {
-              width: 550,
-              height: 270
+              width: 601,
+              height: 295
             }
           })
         ]
@@ -508,6 +508,7 @@ export async function generateWordBuffer(votes, db) {
 
     // PENUTUP & TANDA TANGAN RESMI
     new Paragraph({
+      alignment: AlignmentType.JUSTIFY,
       spacing: { before: 180, after: 120 },
       children: [
         new TextRun({
