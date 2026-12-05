@@ -508,22 +508,10 @@ export async function generateWordBuffer(votes, db) {
 
     // PENUTUP & TANDA TANGAN RESMI
     new Paragraph({
-      spacing: { before: 180, after: 80 },
+      spacing: { before: 180, after: 120 },
       children: [
         new TextRun({
           text: "Demikian Berita Acara ini disahkan dengan sebenarnya untuk dipergunakan sebagaimana mestinya.",
-          font: "Times New Roman",
-          size: 22,
-          italics: true
-        })
-      ]
-    }),
-    new Paragraph({
-      alignment: AlignmentType.JUSTIFY,
-      spacing: { before: 120, after: 200 },
-      children: [
-        new TextRun({
-          text: `Demikian Berita Acara Rekapitulasi Hasil Pemilos SMKN 1 Magelang ini dibuat dengan sebenar-benarnya sebagai dokumen sah ketetapan pemilihan umum sekolah.`,
           font: "Times New Roman",
           size: 22,
           italics: true
