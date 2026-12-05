@@ -520,6 +520,16 @@ export default function AdminModal({
   const totalVotedCount = votes.length;
   const totalUnvotedCount = Math.max(0, totalDptCount - totalVotedCount);
 
+  const handleExportExcel = async () => {
+    const { exportVotesToExcel } = await import('../utils/exportUtils');
+    exportVotesToExcel(votes, stats, settings);
+  };
+
+  const handleExportWord = async () => {
+    const { exportReportToWord } = await import('../utils/exportUtils');
+    await exportReportToWord(votes, stats, settings);
+  };
+
   // Filtered voters (log suara)
   const filteredVotes = votes.filter((v) => {
     const matchSearch =
@@ -1309,7 +1319,7 @@ export default function AdminModal({
                           </select>
 
                           <button
-                            onClick={() => exportVotesToExcel(votes, stats, settings)}
+                            onClick={handleExportExcel}
                             className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center space-x-1.5 transition-all shadow-sm"
                           >
                             <FileSpreadsheet className="w-4 h-4" />
@@ -1566,7 +1576,7 @@ export default function AdminModal({
                         {isServerless ? (
                           <button
                             type="button"
-                            onClick={() => exportVotesToExcel(votes, stats, settings)}
+                            onClick={handleExportExcel}
                             className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
                           >
                             <Download className="w-4 h-4" />
@@ -1584,7 +1594,7 @@ export default function AdminModal({
                             </a>
                             <button
                               type="button"
-                              onClick={() => exportVotesToExcel(votes, stats, settings)}
+                              onClick={handleExportExcel}
                               className="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold text-xs transition-all"
                               title="Generate Langsung di Browser"
                             >
@@ -1635,7 +1645,7 @@ export default function AdminModal({
                         {isServerless ? (
                           <button
                             type="button"
-                            onClick={() => exportReportToWord(votes, stats, settings)}
+                            onClick={handleExportWord}
                             className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
                           >
                             <Download className="w-4 h-4" />
@@ -1653,7 +1663,7 @@ export default function AdminModal({
                             </a>
                             <button
                               type="button"
-                              onClick={() => exportReportToWord(votes, stats, settings)}
+                              onClick={handleExportWord}
                               className="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-sky-400 font-bold text-xs transition-all"
                               title="Generate Langsung di Browser"
                             >
