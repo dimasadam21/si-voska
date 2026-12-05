@@ -4,8 +4,15 @@ import {
   Settings as SettingsIcon, Download, RefreshCw, AlertTriangle,
   CheckCircle, PlusCircle, Trash2, Edit3, Shield, UserX, Award,
   Plus, Upload, Image as ImageIcon, Clock, Search, UserPlus,
-  ChevronLeft, ChevronRight, UserCheck, RotateCcw
+  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, Crop
 } from 'lucide-react';
+import {
+  isVectorAvatar,
+  isPreCroppedPhoto,
+  getCandidatePhotoImgClass,
+  renderCroppedPortraitBlob,
+  markCroppedUrl
+} from '../utils/photoUtils';
 
 const ALL_CLASS_OPTIONS = [
   'X DKV A', 'X DKV B', 'X DPIB', 'X TAV', 'X TEI A', 'X TEI B', 'X TITL A', 'X TITL B', 'X TITL C',
