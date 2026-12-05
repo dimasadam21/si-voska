@@ -82,6 +82,11 @@ export default function AdminModal({
   const [editingCandidate, setEditingCandidate] = useState(null); // null = Add, object = Edit
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [photoNotice, setPhotoNotice] = useState('');
+  const [rawCropSource, setRawCropSource] = useState('');
+  const [cropZoom, setCropZoom] = useState(1.25);
+  const [cropOffsetX, setCropOffsetX] = useState(50);
+  const [cropOffsetY, setCropOffsetY] = useState(20);
+  const [isCropActive, setIsCropActive] = useState(false);
   const [candidateForm, setCandidateForm] = useState({
     name: '',
     className: '',
@@ -206,6 +211,11 @@ export default function AdminModal({
     setCandidateSubTab(targetType);
     setEditingCandidate(null);
     setPhotoNotice('');
+    setRawCropSource('');
+    setIsCropActive(false);
+    setCropZoom(1.25);
+    setCropOffsetX(50);
+    setCropOffsetY(20);
     const list = targetType === 'mpk' ? mpkCandidates : candidates;
     const presets = targetType === 'mpk' ? presetMpkPhotos : presetPhotos;
     setCandidateForm({
@@ -222,13 +232,41 @@ export default function AdminModal({
     setCandidateSubTab(targetType);
     setEditingCandidate(c);
     setPhotoNotice('');
+    const currentPhoto = c.photo || (targetType === 'mpk' ? '/assets/images/mpk-1.svg' : '/assets/images/candidate-1.svg');
+    setRawCropSource(!isVectorAvatar(currentPhoto) ? currentPhoto.replace(/#cropped=1$/, '') : '');
+    setIsCropActive(false);
+    setCropZoom(isPreCroppedPhoto(currentPhoto) ? 1.0 : 1.28);
+    setCropOffsetX(50);
+    setCropOffsetY(20);
     setCandidateForm({
       name: c.name,
       className: c.className,
-      photo: c.photo || (targetType === 'mpk' ? '/assets/images/mpk-1.svg' : '/assets/images/candidate-1.svg'),
+      photo: currentPhoto,
       color: c.color || '#0284c7'
     });
     setIsCandidateModalOpen(true);
+  };
+
+  // Upload cropped blob to server with clean compressed dataUrl fallback
+  const uploadPortraitImage = async (sourceUrl, zoom, offsetX, offsetY) => {
+    const { blob, dataUrl } = await renderCroppedPortraitBlob(sourceUrl, { zoom, offsetX, offsetY });
+    try {
+      if (blob) {
+        const formData = new FormData();
+        formData.append('photo', blob, 'candidate-portrait.webp');
+        const res = await fetch('/api/upload-photo', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        if (data.success && data.fileUrl) {
+          return markCroppedUrl(data.fileUrl);
+        }
+      }
+    } catch (err) {
+      console.warn('Upload fallback to local compressed portrait:', err);
+    }
+    return dataUrl;
   };
 
   // Submit candidate form (Add or Edit)
@@ -239,10 +277,22 @@ export default function AdminModal({
       return;
     }
 
+    let finalPhoto = candidateForm.photo;
+    if (isCropActive && rawCropSource) {
+      setIsUploadingPhoto(true);
+      try {
+        finalPhoto = await uploadPortraitImage(rawCropSource, cropZoom, cropOffsetX, cropOffsetY);
+      } catch (err) {
+        console.warn('Crop render fallback:', err);
+      } finally {
+        setIsUploadingPhoto(false);
+      }
+    }
+
     const payload = {
       name: candidateForm.name.trim(),
       className: candidateForm.className.trim() || 'XI SMKN 1 Magelang',
-      photo: candidateForm.photo,
+      photo: finalPhoto,
       color: candidateForm.color
     };
 
@@ -286,70 +336,30 @@ export default function AdminModal({
     }
   };
 
-  // Photo upload (supports server upload + client image resize fallback)
-  const readFileAsCompressedDataUrl = (file) => new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxW = 480;
-        const maxH = 560;
-        const ratio = Math.min(maxW / img.width, maxH / img.height, 1);
-        const w = Math.round(img.width * ratio);
-        const h = Math.round(img.height * ratio);
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        const webpUrl = canvas.toDataURL('image/webp', 0.85);
-        resolve(webpUrl.startsWith('data:image/webp') ? webpUrl : canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.onerror = () => resolve(reader.result);
-      img.src = reader.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-
-  const handlePhotoUpload = async (e) => {
+  const handlePhotoUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
 
-    const applyUploadedPhoto = (photoUrl, noticeMessage) => {
-      setCandidateForm(prev => ({ ...prev, photo: photoUrl }));
-      setPhotoNotice(`Foto siap! Klik tombol "${editingCandidate ? 'Simpan Perubahan' : 'Tambahkan Calon'}" di bawah untuk menampilkan ke layar.`);
-      showFeedback(noticeMessage);
-    };
-
     setIsUploadingPhoto(true);
     setPhotoNotice('');
-    try {
-      const formData = new FormData();
-      formData.append('photo', file);
-      const res = await fetch('/api/upload-photo', {
-        method: 'POST',
-        body: formData
-      });
-      const data = await res.json();
-      if (data.success && data.fileUrl) {
-        applyUploadedPhoto(data.fileUrl, 'Foto calon berhasil diperbarui! Klik Simpan untuk menerapkan.');
-      } else {
-        const compressed = await readFileAsCompressedDataUrl(file);
-        applyUploadedPhoto(compressed, 'Foto calon berhasil dimuat! Klik Simpan untuk menerapkan.');
-      }
-    } catch (err) {
-      console.warn('Upload fallback to local image:', err);
-      try {
-        const compressed = await readFileAsCompressedDataUrl(file);
-        applyUploadedPhoto(compressed, 'Foto calon berhasil dimuat! Klik Simpan untuk menerapkan.');
-      } catch {
-        alert('Terjadi kesalahan saat memproses foto.');
-      }
-    } finally {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      setRawCropSource(dataUrl);
+      setCropZoom(1.28);
+      setCropOffsetX(50);
+      setCropOffsetY(20);
+      setIsCropActive(true);
+      setCandidateForm(prev => ({ ...prev, photo: dataUrl }));
+      setPhotoNotice('Atur perbesaran & posisi crop di bawah bila perlu, lalu klik "Simpan Perubahan".');
       setIsUploadingPhoto(false);
-    }
+    };
+    reader.onerror = () => {
+      setIsUploadingPhoto(false);
+      alert('Terjadi kesalahan saat membaca file foto.');
+    };
+    reader.readAsDataURL(file);
   };
 
   // Student CRUD Handlers
@@ -844,11 +854,13 @@ export default function AdminModal({
                                 )}
 
                                 <div className="flex items-center space-x-3 mb-3">
-                                  <div className="w-12 h-14 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex-shrink-0">
+                                  <div className={`w-14 h-16 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex-shrink-0 ${
+                                    isVectorAvatar(c.photo) ? 'flex items-center justify-center p-0.5' : ''
+                                  }`}>
                                     <img
                                       src={c.photo}
                                       alt={c.name}
-                                      className="w-full h-full object-contain"
+                                      className={getCandidatePhotoImgClass(c.photo)}
                                     />
                                   </div>
                                   <div className="flex-1 min-w-0">
@@ -972,11 +984,13 @@ export default function AdminModal({
                       >
                         <div>
                           <div className="flex items-start space-x-3.5 mb-3">
-                            <div className="w-16 h-20 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex-shrink-0 relative">
+                            <div className={`w-16 h-20 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex-shrink-0 relative ${
+                              isVectorAvatar(c.photo) ? 'flex items-center justify-center p-0.5' : ''
+                            }`}>
                               <img
                                 src={c.photo}
                                 alt={c.name}
-                                className="w-full h-full object-contain"
+                                className={getCandidatePhotoImgClass(c.photo)}
                               />
                               <div className={`absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 border text-[9px] font-black ${candidateSubTab === 'mpk' ? 'border-sky-500/40 text-sky-300' : 'border-amber-500/40 text-amber-300'
                                 }`}>
@@ -1925,42 +1939,158 @@ export default function AdminModal({
                 />
               </div>
 
-              {/* Foto Calon: Hanya tampilkan foto calon yang dipilih + tombol upload */}
+              {/* Foto Calon: Preview 4:5 proporsional + fitur Upload, Crop & Zoom */}
               <div>
                 <label className="block text-xs font-bold text-slate-200 mb-2">
                   Foto {activeCandidateLabel} {editingCandidate ? `No. ${editingCandidate.number}` : ''}
                 </label>
 
-                <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700/80 flex items-center space-x-4">
-                  <div className={`w-20 h-24 rounded-xl bg-slate-800 overflow-hidden flex-shrink-0 border-2 p-1 ${candidateSubTab === 'mpk' ? 'border-sky-400/60' : 'border-amber-400/60'
-                    }`}>
-                    <img
-                      src={candidateForm.photo}
-                      alt={candidateForm.name || 'Foto Calon'}
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-
-                  <div className="flex-1 min-w-0 space-y-2">
-                    <div>
-                      <p className="text-xs font-bold text-white truncate">
-                        {candidateForm.name || activeCandidateLabel}
-                      </p>
-                      <p className="text-[11px] text-slate-400">
-                        Unggah foto resmi calon (JPG, PNG, WebP) untuk ditampilkan di bilik suara.
-                      </p>
+                <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700/80 space-y-3">
+                  <div className="flex items-center space-x-4">
+                    <div className={`w-28 h-36 rounded-xl bg-slate-800 overflow-hidden flex-shrink-0 border-2 ${
+                      !isCropActive && isVectorAvatar(candidateForm.photo) ? 'flex items-center justify-center p-1.5' : ''
+                    } ${candidateSubTab === 'mpk' ? 'border-sky-400/60' : 'border-amber-400/60'}`}>
+                      {isCropActive && rawCropSource ? (
+                        <img
+                          src={rawCropSource}
+                          alt={candidateForm.name || 'Preview Crop Foto'}
+                          className="w-full h-full object-cover"
+                          style={{
+                            objectPosition: `${cropOffsetX}% ${cropOffsetY}%`,
+                            transform: `scale(${cropZoom})`,
+                            transformOrigin: `${cropOffsetX}% ${cropOffsetY}%`
+                          }}
+                        />
+                      ) : (
+                        <img
+                          src={candidateForm.photo}
+                          alt={candidateForm.name || 'Foto Calon'}
+                          className={getCandidatePhotoImgClass(candidateForm.photo)}
+                        />
+                      )}
                     </div>
 
-                    <label className={`inline-flex items-center space-x-2 px-3.5 py-2 rounded-xl font-bold text-xs cursor-pointer transition-all shadow-md ${isUploadingPhoto ? 'opacity-60 pointer-events-none' : ''
-                      } ${candidateSubTab === 'mpk'
-                        ? 'bg-sky-500 hover:bg-sky-400 text-slate-950'
-                        : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-                      }`}>
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{isUploadingPhoto ? 'Mengunggah Foto...' : 'Upload Foto Calon'}</span>
-                      <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
-                    </label>
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div>
+                        <p className="text-xs font-bold text-white truncate">
+                          {candidateForm.name || activeCandidateLabel}
+                        </p>
+                        <p className="text-[11px] text-slate-400 leading-snug">
+                          Unggah foto resmi lalu atur Zoom & Crop agar wajah dan seragam calon tampil besar, jelas, dan proporsional.
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <label className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl font-bold text-xs cursor-pointer transition-all shadow-md ${isUploadingPhoto ? 'opacity-60 pointer-events-none' : ''
+                          } ${candidateSubTab === 'mpk'
+                            ? 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                            : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                          }`}>
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{isUploadingPhoto ? 'Memproses...' : 'Upload Foto Calon'}</span>
+                          <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                        </label>
+
+                        {!isVectorAvatar(candidateForm.photo) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!rawCropSource) {
+                                setRawCropSource(candidateForm.photo.replace(/#cropped=1$/, ''));
+                              }
+                              setIsCropActive(prev => !prev);
+                            }}
+                            className={`inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl font-bold text-xs border transition-all ${
+                              isCropActive
+                                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
+                                : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
+                            }`}
+                          >
+                            <Crop className="w-3.5 h-3.5" />
+                            <span>{isCropActive ? 'Crop Aktif' : 'Atur Crop & Zoom'}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
+
+                  {/* Interactive Crop & Zoom Sliders */}
+                  {isCropActive && rawCropSource && (
+                    <div className="pt-3 border-t border-slate-800 space-y-2.5 text-[11px]">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-amber-300 flex items-center space-x-1.5">
+                          <ZoomIn className="w-3.5 h-3.5" />
+                          <span>Zoom & Posisi Crop Foto (4:5 Proporsional)</span>
+                        </span>
+                        <div className="flex items-center space-x-1.5">
+                          <button
+                            type="button"
+                            onClick={() => { setCropZoom(1.3); setCropOffsetX(50); setCropOffsetY(20); }}
+                            className="px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-semibold"
+                          >
+                            Auto Portrait
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setCropZoom(1.0); setCropOffsetX(50); setCropOffsetY(50); }}
+                            className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold"
+                          >
+                            Reset 1.0x
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <label className="block space-y-1">
+                          <div className="flex justify-between text-slate-300">
+                            <span>Perbesar (Zoom)</span>
+                            <span className="font-mono text-amber-300">{cropZoom.toFixed(2)}x</span>
+                          </div>
+                          <input
+                            type="range"
+                            min="1"
+                            max="2.5"
+                            step="0.05"
+                            value={cropZoom}
+                            onChange={(e) => setCropZoom(parseFloat(e.target.value))}
+                            className="w-full accent-amber-400 cursor-pointer"
+                          />
+                        </label>
+
+                        <label className="block space-y-1">
+                          <div className="flex justify-between text-slate-300">
+                            <span>Kiri ↔ Kanan</span>
+                            <span className="font-mono text-sky-300">{cropOffsetX}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="1"
+                            value={cropOffsetX}
+                            onChange={(e) => setCropOffsetX(parseInt(e.target.value, 10))}
+                            className="w-full accent-sky-400 cursor-pointer"
+                          />
+                        </label>
+
+                        <label className="block space-y-1">
+                          <div className="flex justify-between text-slate-300">
+                            <span>Atas ↕ Bawah</span>
+                            <span className="font-mono text-sky-300">{cropOffsetY}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="1"
+                            value={cropOffsetY}
+                            onChange={(e) => setCropOffsetY(parseInt(e.target.value, 10))}
+                            className="w-full accent-sky-400 cursor-pointer"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {photoNotice && (
