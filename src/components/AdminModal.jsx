@@ -34,7 +34,8 @@ export default function AdminModal({
   onSeedVotes,
   onRefreshData,
   onClearLocalVotes,
-  onClearSingleLocalVote
+  onClearSingleLocalVote,
+  isServerless = false
 }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -706,6 +707,16 @@ export default function AdminModal({
               {/* ================= TAB 1: QUICK COUNT & HASIL ================= */}
               {activeTab === 'quickcount' && (
                 <div className="space-y-6">
+
+                  {isServerless && (
+                    <div className="p-3.5 rounded-2xl bg-sky-950/50 border border-sky-500/35 text-xs text-sky-200 flex items-start space-x-2.5">
+                      <Shield className="w-4 h-4 text-sky-400 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-white">Mode Vercel Serverless Aktif: </span>
+                        suara & perubahan data langsung tersimpan pada browser/perangkat ini. Untuk menyinkronkan suara dari banyak HP/komputer sekaligus secara real-time, hubungkan database cloud (Supabase / Neon Postgres / Firebase) atau jalankan server lokal sekolah (<code className="text-sky-300">npm start</code>).
+                      </div>
+                    </div>
+                  )}
 
                   {/* Top 4 Metric Cards */}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1552,22 +1563,35 @@ export default function AdminModal({
                       </div>
 
                       <div className="flex flex-col sm:flex-row gap-2">
-                        <a
-                          href="/api/export/excel"
-                          download
-                          className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
-                        >
-                          <Download className="w-4 h-4" />
-                          <span>Unduh Excel (.xlsx)</span>
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => exportVotesToExcel(votes, stats, settings)}
-                          className="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold text-xs transition-all"
-                          title="Generate Langsung di Browser"
-                        >
-                          Browser Mode
-                        </button>
+                        {isServerless ? (
+                          <button
+                            type="button"
+                            onClick={() => exportVotesToExcel(votes, stats, settings)}
+                            className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>Unduh Excel (.xlsx)</span>
+                          </button>
+                        ) : (
+                          <>
+                            <a
+                              href="/api/export/excel"
+                              download
+                              className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
+                            >
+                              <Download className="w-4 h-4" />
+                              <span>Unduh Excel (.xlsx)</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => exportVotesToExcel(votes, stats, settings)}
+                              className="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold text-xs transition-all"
+                              title="Generate Langsung di Browser"
+                            >
+                              Browser Mode
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -1608,22 +1632,35 @@ export default function AdminModal({
                       </div>
 
                       <div className="flex flex-col sm:flex-row gap-2">
-                        <a
-                          href="/api/export/word"
-                          download
-                          className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
-                        >
-                          <Download className="w-4 h-4" />
-                          <span>Unduh Word (.docx)</span>
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => exportReportToWord(votes, stats, settings)}
-                          className="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-sky-400 font-bold text-xs transition-all"
-                          title="Generate Langsung di Browser"
-                        >
-                          Browser Mode
-                        </button>
+                        {isServerless ? (
+                          <button
+                            type="button"
+                            onClick={() => exportReportToWord(votes, stats, settings)}
+                            className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>Unduh Word (.docx)</span>
+                          </button>
+                        ) : (
+                          <>
+                            <a
+                              href="/api/export/word"
+                              download
+                              className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
+                            >
+                              <Download className="w-4 h-4" />
+                              <span>Unduh Word (.docx)</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => exportReportToWord(votes, stats, settings)}
+                              className="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-sky-400 font-bold text-xs transition-all"
+                              title="Generate Langsung di Browser"
+                            >
+                              Browser Mode
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

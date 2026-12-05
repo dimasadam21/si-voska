@@ -148,6 +148,10 @@ export default function App() {
       setVotes(prev => {
         const nextVotes = prev.filter(v => makeVoterKey(v.voterName, v.voterClass) !== key);
         saveLocalJson(LOCAL_VOTES_KEY, nextVotes);
+        setStats(curr => computeStatsFromData(nextVotes, curr.candidateStats || [], curr.mpkCandidateStats || [], {
+          totalDpt: curr.totalDpt,
+          votingOpen: curr.votingOpen
+        }));
         return nextVotes;
       });
     }
