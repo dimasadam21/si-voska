@@ -124,7 +124,7 @@ if (!IS_VERCEL) {
 // GET Settings
 app.get('/api/settings', (req, res) => {
   const { adminPin, ...safeSettings } = db.settings;
-  res.json({ success: true, settings: safeSettings });
+  res.json({ success: true, settings: safeSettings, isServerless: IS_VERCEL });
 });
 
 // GET Master Student List (DPT) with Voting Status
@@ -153,7 +153,7 @@ app.get('/api/students', (req, res) => {
     enriched = enriched.filter(s => s.className.toLowerCase().includes(classFilter.toLowerCase()));
   }
 
-  res.json({ success: true, count: enriched.length, totalDpt: db.students.length, students: enriched });
+  res.json({ success: true, count: enriched.length, totalDpt: db.students.length, students: enriched, isServerless: IS_VERCEL });
 });
 
 // POST Add Student to DPT
@@ -267,7 +267,7 @@ app.post('/api/settings', (req, res) => {
 
   saveData(db);
   const { adminPin, ...safeSettings } = db.settings;
-  res.json({ success: true, settings: safeSettings, message: 'Pengaturan berhasil disimpan' });
+  res.json({ success: true, settings: safeSettings, isServerless: IS_VERCEL, message: 'Pengaturan berhasil disimpan' });
 });
 
 // Shared helper to register CRUD endpoints for OSIS and MPK candidate lists
@@ -421,6 +421,7 @@ app.get('/api/stats', (req, res) => {
 
   res.json({
     success: true,
+    isServerless: IS_VERCEL,
     totalDpt,
     totalVotes,
     totalAbstain,
@@ -436,6 +437,7 @@ app.get('/api/stats', (req, res) => {
 app.get('/api/votes', (req, res) => {
   res.json({
     success: true,
+    isServerless: IS_VERCEL,
     total: db.votes.length,
     votes: db.votes
   });
@@ -447,7 +449,7 @@ app.post('/api/vote', (req, res) => {
     return res.status(403).json({ success: false, message: 'Sesi pemilihan sedang ditutup oleh panitia' });
   }
 
-  const { voterName, voterClass, candidateId, mpkCandidateId } = req.body;
+  const { voterName, voterClass, candidateId, mpkCandidateId, candidateSnapshot, mpkCandidateSnapshot } = req.body;
   if (!voterName || !voterName.trim()) {
     return res.status(400).json({ success: false, message: 'Nama pemilih wajib diisi' });
   }
@@ -489,7 +491,15 @@ app.post('/api/vote', (req, res) => {
   }
 
   const cid = parseInt(candidateId, 10);
-  const candidate = db.candidates.find(c => c.id === cid);
+  let candidate = db.candidates.find(c => c.id === cid);
+  if (!candidate && IS_VERCEL && candidateSnapshot && parseInt(candidateSnapshot.id, 10) === cid && candidateSnapshot.name) {
+    candidate = {
+      id: cid,
+      number: candidateSnapshot.number || String(cid).padStart(2, '0'),
+      name: String(candidateSnapshot.name).trim(),
+      className: candidateSnapshot.className ? String(candidateSnapshot.className).trim() : 'XI SMKN 1 Magelang'
+    };
+  }
   if (!candidate) {
     return res.status(400).json({ success: false, message: 'Kandidat Ketua OSIS yang dipilih tidak valid' });
   }
@@ -498,6 +508,14 @@ app.post('/api/vote', (req, res) => {
   if (mpkCandidateId !== undefined && mpkCandidateId !== null) {
     const mpkCid = parseInt(mpkCandidateId, 10);
     mpkCandidate = (db.mpkCandidates || []).find(c => c.id === mpkCid);
+    if (!mpkCandidate && IS_VERCEL && mpkCandidateSnapshot && parseInt(mpkCandidateSnapshot.id, 10) === mpkCid && mpkCandidateSnapshot.name) {
+      mpkCandidate = {
+        id: mpkCid,
+        number: mpkCandidateSnapshot.number || String(mpkCid).padStart(2, '0'),
+        name: String(mpkCandidateSnapshot.name).trim(),
+        className: mpkCandidateSnapshot.className ? String(mpkCandidateSnapshot.className).trim() : 'XI SMKN 1 Magelang'
+      };
+    }
     if (!mpkCandidate) {
       return res.status(400).json({ success: false, message: 'Kandidat Ketua MPK yang dipilih tidak valid' });
     }
@@ -528,9 +546,11 @@ app.post('/api/vote', (req, res) => {
 
   res.json({
     success: true,
+    isServerless: IS_VERCEL,
     message: 'Suara Anda berhasil dicatat secara sah!',
     quote: db.settings.quote,
-    voteId: newVote.id
+    voteId: newVote.id,
+    vote: newVote
   });
 });
 
@@ -543,7 +563,7 @@ app.post('/api/reset-votes', (req, res) => {
 
   db.votes = [];
   saveData(db);
-  res.json({ success: true, message: 'Seluruh data suara berhasil direset' });
+  res.json({ success: true, isServerless: IS_VERCEL, message: 'Seluruh data suara berhasil direset' });
 });
 
 // POST Reset Vote for Single Student (Allow individual student to vote again)
@@ -571,6 +591,7 @@ app.post('/api/students/:id/reset-vote', (req, res) => {
 
   res.json({
     success: true,
+    isServerless: IS_VERCEL,
     deletedCount: deleted,
     message: deleted > 0
       ? `Hak suara siswa "${student.name}" (${student.className}) berhasil direset. Siswa ini sekarang dapat memilih kembali.`
@@ -615,7 +636,7 @@ app.post('/api/seed-sample-votes', (req, res) => {
   });
 
   saveData(db);
-  res.json({ success: true, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
+  res.json({ success: true, isServerless: IS_VERCEL, votes: db.votes, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
 });
 
 // GET Export Excel
