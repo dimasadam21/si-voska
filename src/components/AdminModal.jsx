@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  X, Lock, KeyRound, BarChart3, Users, FileSpreadsheet, FileText,
+  X, LogOut, KeyRound, BarChart3, Users, FileSpreadsheet, FileText,
   Settings as SettingsIcon, Download, RefreshCw, AlertTriangle,
   CheckCircle, PlusCircle, Trash2, Edit3, Shield, UserX, Award,
   Plus, Upload, Image as ImageIcon, Clock, Search, UserPlus,
@@ -583,10 +583,10 @@ export default function AdminModal({
                     setPinError('');
                   }}
                   className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 transition-colors flex items-center space-x-1 text-xs font-semibold"
-                  title="Kunci / Keluar dari Panel Admin"
+                  title="Keluar dari Panel Admin"
                 >
-                  <Lock className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Kunci</span>
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Keluar</span>
                 </button>
               </>
             )}
