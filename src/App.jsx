@@ -13,7 +13,6 @@ const LOCAL_ADMIN_PIN_KEY = 'si_voska_admin_pin';
 const LOCAL_VOTES_KEY = 'si_voska_votes';
 const LOCAL_SETTINGS_KEY = 'si_voska_settings';
 const LOCAL_RESET_AT_KEY = 'si_voska_reset_at';
-const LOCAL_STUDENTS_KEY = 'si_voska_students';
 const LOCAL_CANDIDATES_KEYS = {
   osis: 'si_voska_osis_candidates',
   mpk: 'si_voska_mpk_candidates'
