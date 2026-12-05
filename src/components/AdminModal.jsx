@@ -4,7 +4,7 @@ import {
   Settings as SettingsIcon, Download, RefreshCw, AlertTriangle,
   CheckCircle, PlusCircle, Trash2, Edit3, Shield, UserX, Award,
   Plus, Upload, Image as ImageIcon, Clock, Search, UserPlus,
-  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, Crop, Sparkles, Camera
+  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, Crop, Sparkles, Camera, Eye
 } from 'lucide-react';
 import {
   isVectorAvatar,
@@ -101,6 +101,7 @@ export default function AdminModal({
   const [isEnhancingPreview, setIsEnhancingPreview] = useState(false);
   const [compareOriginal, setCompareOriginal] = useState(false);
   const [photoDirty, setPhotoDirty] = useState(false);
+  const [viewingPhotoModal, setViewingPhotoModal] = useState(null); // { src, title, subtitle, badge, isCustomCrop, offsetX, offsetY, zoom }
   const dragPanRef = useRef(null);
 
   useEffect(() => {
@@ -957,15 +958,25 @@ export default function AdminModal({
                                 )}
 
                                 <div className="flex items-center space-x-3 mb-3">
-                                  <div className={`w-14 h-16 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex-shrink-0 ${
-                                    isVectorAvatar(c.photo) ? 'flex items-center justify-center p-0.5' : ''
-                                  }`}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setViewingPhotoModal({
+                                      src: c.photo,
+                                      title: c.name,
+                                      subtitle: c.className,
+                                      badge: `Calon Ketua ${section.key.toUpperCase()} No. ${c.number}`
+                                    })}
+                                    className={`w-14 h-16 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 hover:border-amber-400/70 flex-shrink-0 transition-colors ${
+                                      isVectorAvatar(c.photo) ? 'flex items-center justify-center p-0.5' : ''
+                                    }`}
+                                    title="Klik untuk View Foto"
+                                  >
                                     <img
                                       src={c.photo}
                                       alt={c.name}
                                       className={getCandidatePhotoImgClass(c.photo)}
                                     />
-                                  </div>
+                                  </button>
                                   <div className="flex-1 min-w-0">
                                     <span className={`inline-block px-1.5 py-0.5 text-[10px] font-bold rounded ${section.key === 'mpk' ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'
                                       }`}>
@@ -1087,9 +1098,19 @@ export default function AdminModal({
                       >
                         <div>
                           <div className="flex items-start space-x-3.5 mb-3">
-                            <div className={`w-16 h-20 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex-shrink-0 relative ${
-                              isVectorAvatar(c.photo) ? 'flex items-center justify-center p-0.5' : ''
-                            }`}>
+                            <button
+                              type="button"
+                              onClick={() => setViewingPhotoModal({
+                                src: c.photo,
+                                title: c.name,
+                                subtitle: c.className,
+                                badge: `${activeCandidateLabel} No. ${c.number}`
+                              })}
+                              className={`w-16 h-20 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 hover:border-amber-400/70 flex-shrink-0 relative transition-colors ${
+                                isVectorAvatar(c.photo) ? 'flex items-center justify-center p-0.5' : ''
+                              }`}
+                              title="Klik untuk View Foto"
+                            >
                               <img
                                 src={c.photo}
                                 alt={c.name}
@@ -1099,7 +1120,7 @@ export default function AdminModal({
                                 }`}>
                                 {c.number}
                               </div>
-                            </div>
+                            </button>
 
                             <div className="flex-1 min-w-0">
                               <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border mb-1 ${candidateSubTab === 'mpk'
@@ -1118,8 +1139,23 @@ export default function AdminModal({
                           </div>
                         </div>
 
-                        {/* Action buttons (Edit & Hapus) */}
+                        {/* Action buttons (View Foto, Edit & Hapus) */}
                         <div className="flex items-center space-x-2 pt-2 border-t border-slate-800/80">
+                          <button
+                            type="button"
+                            onClick={() => setViewingPhotoModal({
+                              src: c.photo,
+                              title: c.name,
+                              subtitle: c.className,
+                              badge: `${activeCandidateLabel} No. ${c.number}`
+                            })}
+                            className="py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors"
+                            title="Lihat Foto Ukuran Penuh"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Foto</span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => handleOpenEditCandidate(c, candidateSubTab)}
@@ -2144,6 +2180,31 @@ export default function AdminModal({
                           <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                         </label>
 
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const activeSrc =
+                              isCropActive && rawCropSource
+                                ? (!compareOriginal && aiEnhanceEnabled && enhancedPreviewSource ? enhancedPreviewSource : rawCropSource)
+                                : candidateForm.photo;
+                            setViewingPhotoModal({
+                              src: activeSrc,
+                              title: candidateForm.name || activeCandidateLabel,
+                              subtitle: candidateForm.className || 'Calon SMKN 1 Magelang',
+                              badge: editingCandidate ? `${activeCandidateLabel} No. ${editingCandidate.number}` : activeCandidateLabel,
+                              isCustomCrop: Boolean(isCropActive && rawCropSource),
+                              offsetX: cropOffsetX,
+                              offsetY: cropOffsetY,
+                              zoom: cropZoom
+                            });
+                          }}
+                          className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl font-bold text-xs border bg-slate-800 hover:bg-slate-700 border-slate-600 text-amber-300 transition-all"
+                          title="Lihat Preview Foto Skala Penuh"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View Foto</span>
+                        </button>
+
                         {!isVectorAvatar(candidateForm.photo) && (
                           <button
                             type="button"
@@ -2440,6 +2501,68 @@ export default function AdminModal({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL VIEW FOTO CALON (LIGHTBOX) ================= */}
+      {viewingPhotoModal && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md animate-fade-in"
+          onClick={() => setViewingPhotoModal(null)}
+        >
+          <div
+            className="relative w-full max-w-md glass-panel rounded-3xl p-5 border border-amber-500/50 shadow-2xl text-center space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-300 uppercase tracking-wider">
+                {viewingPhotoModal.badge}
+              </span>
+              <button
+                type="button"
+                onClick={() => setViewingPhotoModal(null)}
+                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className={`w-64 sm:w-72 h-80 sm:h-96 mx-auto rounded-2xl bg-slate-900 border-2 border-amber-400/50 overflow-hidden shadow-xl ${
+              !viewingPhotoModal.isCustomCrop && isVectorAvatar(viewingPhotoModal.src) ? 'flex items-center justify-center p-3' : ''
+            }`}>
+              {viewingPhotoModal.isCustomCrop ? (
+                <img
+                  src={viewingPhotoModal.src}
+                  alt={viewingPhotoModal.title}
+                  className="w-full h-full object-cover"
+                  style={{
+                    objectPosition: `${viewingPhotoModal.offsetX}% ${viewingPhotoModal.offsetY}%`,
+                    transform: `scale(${viewingPhotoModal.zoom})`,
+                    transformOrigin: `${viewingPhotoModal.offsetX}% ${viewingPhotoModal.offsetY}%`
+                  }}
+                />
+              ) : (
+                <img
+                  src={viewingPhotoModal.src}
+                  alt={viewingPhotoModal.title}
+                  className={getCandidatePhotoImgClass(viewingPhotoModal.src)}
+                />
+              )}
+            </div>
+
+            <div>
+              <h4 className="font-bold text-white text-base font-serif">{viewingPhotoModal.title}</h4>
+              <p className="text-xs text-sky-300 font-semibold mt-0.5">{viewingPhotoModal.subtitle}</p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setViewingPhotoModal(null)}
+              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-all"
+            >
+              Tutup View Foto
+            </button>
           </div>
         </div>
       )}

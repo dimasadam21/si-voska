@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 const PROJECT_DIR = process.cwd();
-const DEBOUNCE_MS = 3000; // Tunggu 3 detik setelah perubahan terakhir
+const DEBOUNCE_MS = 30000; // Batch perubahan selama 30 detik agar tidak memicu limit deploy Vercel
 let timeoutId = null;
 let isSyncing = false;
 

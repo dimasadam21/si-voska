@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, AlertTriangle, ArrowLeft, ShieldCheck, UserCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Check, AlertTriangle, ArrowLeft, ShieldCheck, UserCheck, ArrowRight, CheckCircle2, Eye, X } from 'lucide-react';
 import { isVectorAvatar, getCandidatePhotoImgClass } from '../utils/photoUtils';
 
 export default function VotingScreen({
@@ -14,6 +14,7 @@ export default function VotingScreen({
   const [selectedOsisCandidate, setSelectedOsisCandidate] = useState(null);
   const [pendingCandidate, setPendingCandidate] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [viewPhotoCandidate, setViewPhotoCandidate] = useState(null);
 
   const isMpkStage = votingStage === 'mpk';
   const activeCandidates = isMpkStage ? mpkCandidates : candidates;
@@ -162,17 +163,33 @@ export default function VotingScreen({
               </span>
             </div>
 
-            {/* Candidate Photo Frame (Full-bleed cropped & zoomed portrait for real photos) */}
-            <div className={`flex-1 min-h-0 w-full my-0.5 rounded-xl overflow-hidden bg-gradient-to-b from-slate-800/90 to-slate-950 border border-slate-700/80 transition-colors relative ${
-              isSvg ? 'flex items-center justify-center p-1.5' : ''
-            } ${
-              isMpkStage ? 'group-hover:border-sky-400/50' : 'group-hover:border-amber-400/50'
-            }`}>
+            {/* Candidate Photo Frame (Full-bleed cropped & zoomed portrait + click to View Foto) */}
+            <div
+              onClick={() => setViewPhotoCandidate(candidate)}
+              className={`flex-1 min-h-0 w-full my-0.5 rounded-xl overflow-hidden bg-gradient-to-b from-slate-800/90 to-slate-950 border border-slate-700/80 transition-colors relative cursor-zoom-in ${
+                isSvg ? 'flex items-center justify-center p-1.5' : ''
+              } ${
+                isMpkStage ? 'group-hover:border-sky-400/50' : 'group-hover:border-amber-400/50'
+              }`}
+              title="Klik untuk View Foto Ukuran Besar"
+            >
               <img
                 src={candidate.photo}
                 alt={candidate.name}
                 className={getCandidatePhotoImgClass(candidate.photo, 'transition-transform duration-300 group-hover:brightness-105')}
               />
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setViewPhotoCandidate(candidate);
+                }}
+                className="absolute top-1.5 right-1.5 z-10 inline-flex items-center space-x-1 px-2 py-1 rounded-lg bg-slate-950/75 hover:bg-slate-900 border border-slate-600/70 hover:border-amber-400/70 text-[10px] font-bold text-slate-200 hover:text-amber-300 transition-colors shadow"
+                title="Lihat Foto Ukuran Besar"
+              >
+                <Eye className="w-3 h-3" />
+                <span className="hidden sm:inline">View</span>
+              </button>
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent pointer-events-none"></div>
             </div>
 
@@ -221,6 +238,76 @@ export default function VotingScreen({
           Si Voska • {isMpkStage ? 'Pemilihan Ketua MPK' : 'Pemilihan Ketua OSIS'} • SMK Negeri 1 Magelang • Luber Jurdil
         </span>
       </div>
+
+      {/* ================= MODAL VIEW FOTO CALON (LIGHTBOX) ================= */}
+      {viewPhotoCandidate && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/90 backdrop-blur-md animate-fade-in"
+          onClick={() => setViewPhotoCandidate(null)}
+        >
+          <div
+            className={`relative w-full max-w-md glass-panel rounded-3xl p-5 border-2 shadow-2xl text-center space-y-3.5 ${
+              isMpkStage ? 'border-sky-400/60' : 'border-amber-400/60'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <span className={`px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wider text-slate-950 ${
+                isMpkStage ? 'bg-sky-400' : 'bg-amber-400'
+              }`}>
+                {isMpkStage ? `Calon Ketua MPK No. ${viewPhotoCandidate.number}` : `Calon Ketua OSIS No. ${viewPhotoCandidate.number}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setViewPhotoCandidate(null)}
+                className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className={`w-64 sm:w-72 h-80 sm:h-96 mx-auto rounded-2xl bg-slate-900 border border-slate-700 overflow-hidden shadow-xl ${
+              isVectorAvatar(viewPhotoCandidate.photo) ? 'flex items-center justify-center p-3' : ''
+            }`}>
+              <img
+                src={viewPhotoCandidate.photo}
+                alt={viewPhotoCandidate.name}
+                className={getCandidatePhotoImgClass(viewPhotoCandidate.photo)}
+              />
+            </div>
+
+            <div>
+              <h4 className="font-bold text-white text-lg font-serif">{viewPhotoCandidate.name}</h4>
+              <p className="text-xs text-sky-300 font-semibold mt-0.5">{viewPhotoCandidate.className}</p>
+            </div>
+
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setViewPhotoCandidate(null)}
+                className="w-1/2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-all"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const chosen = viewPhotoCandidate;
+                  setViewPhotoCandidate(null);
+                  handleSelectCandidate(chosen);
+                }}
+                className={`w-1/2 py-2.5 rounded-xl text-slate-950 text-xs font-black uppercase tracking-wider transition-all ${
+                  isMpkStage
+                    ? 'bg-gradient-to-r from-sky-400 to-cyan-300 hover:from-sky-300 hover:to-cyan-200'
+                    : 'bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300'
+                }`}
+              >
+                Pilih No. {viewPhotoCandidate.number}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================= MODAL KONFIRMASI PILIHAN ================= */}
       {showConfirmModal && pendingCandidate && (
