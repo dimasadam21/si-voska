@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Navbar from './components/Navbar';
 import WelcomeScreen from './components/WelcomeScreen';
 import VotingScreen from './components/VotingScreen';
@@ -9,6 +9,9 @@ import { defaultData } from '../server/defaultData.js';
 
 const LOCAL_VOTED_STORAGE_KEY = 'si_voska_voted_keys';
 const LOCAL_ADMIN_PIN_KEY = 'si_voska_admin_pin';
+const LOCAL_VOTES_KEY = 'si_voska_votes';
+const LOCAL_SETTINGS_KEY = 'si_voska_settings';
+const LOCAL_RESET_AT_KEY = 'si_voska_reset_at';
 const LOCAL_CANDIDATES_KEYS = {
   osis: 'si_voska_osis_candidates',
   mpk: 'si_voska_mpk_candidates'
@@ -16,23 +19,71 @@ const LOCAL_CANDIDATES_KEYS = {
 const makeVoterKey = (name, className) =>
   `${String(name || '').trim().toLowerCase()}__${String(className || '').trim().toLowerCase()}`;
 
-function readLocalCandidates(type) {
+function readLocalJson(key, fallback = null) {
   try {
-    const raw = localStorage.getItem(LOCAL_CANDIDATES_KEYS[type]);
-    const parsed = raw ? JSON.parse(raw) : null;
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
   } catch {
-    return null;
+    return fallback;
   }
+}
+
+function saveLocalJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function readLocalCandidates(type) {
+  const parsed = readLocalJson(LOCAL_CANDIDATES_KEYS[type], null);
+  return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
 }
 
 function saveLocalCandidates(type, list) {
   if (!Array.isArray(list) || list.length === 0) return;
-  try {
-    localStorage.setItem(LOCAL_CANDIDATES_KEYS[type], JSON.stringify(list));
-  } catch {
-    // Ignore storage quota errors
+  saveLocalJson(LOCAL_CANDIDATES_KEYS[type], list);
+}
+
+function buildCandidateStatsList(list, votesList, idField) {
+  const safeVotes = Array.isArray(votesList) ? votesList : [];
+  const validVotes = safeVotes.filter(v => v[idField] !== undefined && v[idField] !== null);
+  const denom = validVotes.length;
+  return (list || []).map(c => {
+    const count = safeVotes.filter(v => Number(v[idField]) === Number(c.id)).length;
+    const percentage = denom > 0 ? parseFloat(((count / denom) * 100).toFixed(1)) : 0;
+    return { ...c, count, percentage };
+  });
+}
+
+function computeStatsFromData(votesList, osisList, mpkList, currentSettings) {
+  const safeVotes = Array.isArray(votesList) ? votesList : [];
+  const totalVotes = safeVotes.length;
+  const totalDpt = Number(currentSettings?.totalDpt) || defaultStudents.length;
+  const totalAbstain = Math.max(0, totalDpt - totalVotes);
+  const turnoutPercentage = totalDpt > 0 ? parseFloat(((totalVotes / totalDpt) * 100).toFixed(1)) : 0;
+  return {
+    totalDpt,
+    totalVotes,
+    totalAbstain,
+    turnoutPercentage,
+    votingOpen: currentSettings?.votingOpen ?? true,
+    candidateStats: buildCandidateStatsList(osisList, safeVotes, 'candidateId'),
+    mpkCandidateStats: buildCandidateStatsList(mpkList, safeVotes, 'mpkCandidateId'),
+    lastVote: totalVotes > 0 ? safeVotes[totalVotes - 1] : null
+  };
+}
+
+function mergeUniqueVotes(primaryVotes, secondaryVotes) {
+  const seenIds = new Set();
+  const merged = [];
+  for (const vote of [...(primaryVotes || []), ...(secondaryVotes || [])]) {
+    if (!vote || !vote.id || seenIds.has(vote.id)) continue;
+    seenIds.add(vote.id);
+    merged.push(vote);
   }
+  return merged;
 }
 
 function readLocalAdminPin() {
@@ -44,13 +95,8 @@ function readLocalAdminPin() {
 }
 
 function readLocalVotedKeys() {
-  try {
-    const raw = localStorage.getItem(LOCAL_VOTED_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const parsed = readLocalJson(LOCAL_VOTED_STORAGE_KEY, []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 export default function App() {
@@ -59,14 +105,12 @@ export default function App() {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localVotedKeys, setLocalVotedKeys] = useState(() => readLocalVotedKeys());
+  const [isServerless, setIsServerless] = useState(false);
+  const isServerlessRef = useRef(false);
 
   const persistLocalVotedKeys = useCallback((nextKeys) => {
     setLocalVotedKeys(nextKeys);
-    try {
-      localStorage.setItem(LOCAL_VOTED_STORAGE_KEY, JSON.stringify(nextKeys));
-    } catch {
-      // Ignore storage quota errors
-    }
+    saveLocalJson(LOCAL_VOTED_STORAGE_KEY, nextKeys);
   }, []);
 
   const markLocalVoterDone = useCallback((name, className) => {
@@ -74,15 +118,22 @@ export default function App() {
     setLocalVotedKeys(prev => {
       if (prev.includes(key)) return prev;
       const next = [...prev, key];
-      try {
-        localStorage.setItem(LOCAL_VOTED_STORAGE_KEY, JSON.stringify(next));
-      } catch {}
+      saveLocalJson(LOCAL_VOTED_STORAGE_KEY, next);
       return next;
     });
   }, []);
 
   const clearAllLocalVotedKeys = useCallback(() => {
     persistLocalVotedKeys([]);
+    if (isServerlessRef.current) {
+      saveLocalJson(LOCAL_RESET_AT_KEY, Date.now());
+      saveLocalJson(LOCAL_VOTES_KEY, []);
+      setVotes([]);
+      setStats(prev => computeStatsFromData([], prev.candidateStats || [], prev.mpkCandidateStats || [], {
+        totalDpt: prev.totalDpt,
+        votingOpen: prev.votingOpen
+      }));
+    }
   }, [persistLocalVotedKeys]);
 
   const clearSingleLocalVotedKey = useCallback((student) => {
@@ -90,43 +141,43 @@ export default function App() {
     const key = makeVoterKey(student.name, student.className);
     setLocalVotedKeys(prev => {
       const next = prev.filter(k => k !== key);
-      try {
-        localStorage.setItem(LOCAL_VOTED_STORAGE_KEY, JSON.stringify(next));
-      } catch {}
+      saveLocalJson(LOCAL_VOTED_STORAGE_KEY, next);
       return next;
     });
+    if (isServerlessRef.current) {
+      setVotes(prev => {
+        const nextVotes = prev.filter(v => makeVoterKey(v.voterName, v.voterClass) !== key);
+        saveLocalJson(LOCAL_VOTES_KEY, nextVotes);
+        return nextVotes;
+      });
+    }
   }, []);
 
   // Application Data States (initialized with embedded DPT & defaults so search works immediately)
-  const [settings, setSettings] = useState({
+  const [settings, setSettings] = useState(() => ({
     ...defaultData.settings,
+    ...(readLocalJson(LOCAL_SETTINGS_KEY, {}) || {}),
     adminPin: readLocalAdminPin() || defaultData.settings.adminPin,
     totalDpt: defaultStudents.length
-  });
+  }));
 
   const [candidates, setCandidates] = useState(() => readLocalCandidates('osis') || defaultData.candidates || []);
   const [mpkCandidates, setMpkCandidates] = useState(() => readLocalCandidates('mpk') || defaultData.mpkCandidates || []);
   const [students, setStudents] = useState(defaultStudents || []);
-  const [votes, setVotes] = useState([]);
-  const [stats, setStats] = useState({
-    totalDpt: defaultStudents.length,
-    totalVotes: 0,
-    totalAbstain: defaultStudents.length,
-    turnoutPercentage: 0,
-    votingOpen: true,
-    candidateStats: (defaultData.candidates || []).map(c => ({
-      ...c,
-      count: 0,
-      percentage: 0
-    })),
-    mpkCandidateStats: (defaultData.mpkCandidates || []).map(c => ({
-      ...c,
-      count: 0,
-      percentage: 0
-    }))
+  const [votes, setVotes] = useState(() => {
+    const localVotes = readLocalJson(LOCAL_VOTES_KEY, []);
+    return Array.isArray(localVotes) ? localVotes : [];
   });
+  const [stats, setStats] = useState(() =>
+    computeStatsFromData(
+      readLocalJson(LOCAL_VOTES_KEY, []) || [],
+      readLocalCandidates('osis') || defaultData.candidates || [],
+      readLocalCandidates('mpk') || defaultData.mpkCandidates || [],
+      { ...defaultData.settings, totalDpt: defaultStudents.length }
+    )
+  );
 
-  // Fetch all initial data from backend API
+  // Fetch all data from backend API (preserving device persistence when running on Vercel Serverless)
   const fetchData = useCallback(async () => {
     try {
       const [resSettings, resCandidates, resMpkCandidates, resStats, resVotes, resStudents] = await Promise.all([
@@ -138,18 +189,82 @@ export default function App() {
         fetch('/api/students').then(r => r.json()).catch(() => null)
       ]);
 
-      if (resSettings?.success) setSettings(prev => ({ ...prev, ...resSettings.settings }));
+      const serverlessMode = Boolean(
+        resSettings?.isServerless ||
+        resCandidates?.isServerless ||
+        resMpkCandidates?.isServerless ||
+        resStats?.isServerless ||
+        resVotes?.isServerless
+      );
+      isServerlessRef.current = serverlessMode;
+      setIsServerless(serverlessMode);
+
+      let effectiveSettings = null;
+      if (resSettings?.success) {
+        const localSettings = serverlessMode ? readLocalJson(LOCAL_SETTINGS_KEY, null) : null;
+        effectiveSettings = {
+          ...resSettings.settings,
+          ...(localSettings || {}),
+          adminPin: (serverlessMode && readLocalAdminPin()) || resSettings.settings?.adminPin
+        };
+        setSettings(prev => ({ ...prev, ...effectiveSettings }));
+      }
+
+      let effectiveOsis = null;
       if (resCandidates?.success) {
-        const localOsis = resCandidates.isServerless ? readLocalCandidates('osis') : null;
-        setCandidates(localOsis || resCandidates.candidates);
+        const localOsis = serverlessMode ? readLocalCandidates('osis') : null;
+        effectiveOsis = localOsis || resCandidates.candidates;
+        setCandidates(effectiveOsis);
       }
+
+      let effectiveMpk = null;
       if (resMpkCandidates?.success) {
-        const localMpk = resMpkCandidates.isServerless ? readLocalCandidates('mpk') : null;
-        setMpkCandidates(localMpk || resMpkCandidates.candidates);
+        const localMpk = serverlessMode ? readLocalCandidates('mpk') : null;
+        effectiveMpk = localMpk || resMpkCandidates.candidates;
+        setMpkCandidates(effectiveMpk);
       }
-      if (resStats?.success) setStats(resStats);
-      if (resVotes?.success) setVotes(resVotes.votes);
-      if (resStudents?.success) setStudents(resStudents.students);
+
+      let effectiveVotes = resVotes?.success ? resVotes.votes : null;
+      if (serverlessMode && resVotes?.success) {
+        const localVotes = readLocalJson(LOCAL_VOTES_KEY, []);
+        const resetAt = Number(readLocalJson(LOCAL_RESET_AT_KEY, 0)) || 0;
+        const freshServerVotes = (resVotes.votes || []).filter(v => {
+          const ts = Date.parse(v.timestamp || '');
+          return !resetAt || Number.isNaN(ts) || ts > resetAt;
+        });
+        effectiveVotes = mergeUniqueVotes(Array.isArray(localVotes) ? localVotes : [], freshServerVotes);
+        saveLocalJson(LOCAL_VOTES_KEY, effectiveVotes);
+      }
+
+      if (effectiveVotes) {
+        setVotes(effectiveVotes);
+      }
+
+      if (serverlessMode && effectiveVotes) {
+        setStats(prev => computeStatsFromData(
+          effectiveVotes,
+          effectiveOsis || prev.candidateStats || [],
+          effectiveMpk || prev.mpkCandidateStats || [],
+          effectiveSettings || prev
+        ));
+      } else if (resStats?.success) {
+        setStats(resStats);
+      }
+
+      if (resStudents?.success) {
+        if (serverlessMode && effectiveVotes) {
+          const votedSet = new Set([
+            ...effectiveVotes.map(v => makeVoterKey(v.voterName, v.voterClass)),
+            ...readLocalVotedKeys()
+          ]);
+          setStudents((resStudents.students || []).map(s => ({
+            ...s,
+            hasVoted: votedSet.has(makeVoterKey(s.name, s.className))
+          })));
+        } else {
+          setStudents(resStudents.students);
+        }
+      }
     } catch (err) {
       console.warn('Backend API sync notice:', err);
     }
@@ -180,6 +295,37 @@ export default function App() {
     if (!activeVoter || !selectedOsisCandidate) return;
     setIsSubmitting(true);
 
+    const buildVotePayload = (voteId) => ({
+      id: voteId || `SKN-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      timestamp: new Date().toISOString(),
+      voterName: activeVoter.name,
+      voterClass: activeVoter.className,
+      candidateId: selectedOsisCandidate.id,
+      candidateNumber: selectedOsisCandidate.number,
+      candidateName: selectedOsisCandidate.name,
+      candidateClass: selectedOsisCandidate.className,
+      ...(selectedMpkCandidate ? {
+        mpkCandidateId: selectedMpkCandidate.id,
+        mpkCandidateNumber: selectedMpkCandidate.number,
+        mpkCandidateName: selectedMpkCandidate.name,
+        mpkCandidateClass: selectedMpkCandidate.className
+      } : {})
+    });
+
+    const recordVoteLocally = (voteObj, serverlessFlag) => {
+      markLocalVoterDone(activeVoter.name, activeVoter.className);
+      setVotes(prev => {
+        const nextVotes = mergeUniqueVotes(prev, [voteObj]);
+        if (serverlessFlag) {
+          saveLocalJson(LOCAL_VOTES_KEY, nextVotes);
+        }
+        setStats(computeStatsFromData(nextVotes, candidates, mpkCandidates, settings));
+        return nextVotes;
+      });
+      const voterKey = makeVoterKey(activeVoter.name, activeVoter.className);
+      setStudents(prev => prev.map(s => (makeVoterKey(s.name, s.className) === voterKey ? { ...s, hasVoted: true } : s)));
+    };
+
     try {
       const res = await fetch('/api/vote', {
         method: 'POST',
@@ -188,41 +334,36 @@ export default function App() {
           voterName: activeVoter.name,
           voterClass: activeVoter.className,
           candidateId: selectedOsisCandidate.id,
-          mpkCandidateId: selectedMpkCandidate?.id
+          mpkCandidateId: selectedMpkCandidate?.id,
+          candidateSnapshot: {
+            id: selectedOsisCandidate.id,
+            number: selectedOsisCandidate.number,
+            name: selectedOsisCandidate.name,
+            className: selectedOsisCandidate.className
+          },
+          mpkCandidateSnapshot: selectedMpkCandidate ? {
+            id: selectedMpkCandidate.id,
+            number: selectedMpkCandidate.number,
+            name: selectedMpkCandidate.name,
+            className: selectedMpkCandidate.className
+          } : null
         })
       });
 
       const data = await res.json();
       if (data.success) {
-        markLocalVoterDone(activeVoter.name, activeVoter.className);
-        // Refresh local stats
+        const serverlessFlag = Boolean(data.isServerless || isServerlessRef.current);
+        isServerlessRef.current = serverlessFlag;
+        setIsServerless(serverlessFlag);
+        recordVoteLocally(data.vote || buildVotePayload(data.voteId), serverlessFlag);
         await fetchData();
-        // Transition to success screen
         setCurrentView('success');
       } else {
         alert(data.message || 'Terjadi kesalahan saat mencatat suara.');
       }
     } catch (err) {
       console.error('Error submitting vote:', err);
-      markLocalVoterDone(activeVoter.name, activeVoter.className);
-      // Fallback local update if network glitch
-      const fallbackVote = {
-        id: `LOCAL-${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        voterName: activeVoter.name,
-        voterClass: activeVoter.className,
-        candidateId: selectedOsisCandidate.id,
-        candidateNumber: selectedOsisCandidate.number,
-        candidateName: selectedOsisCandidate.name,
-        candidateClass: selectedOsisCandidate.className,
-        ...(selectedMpkCandidate ? {
-          mpkCandidateId: selectedMpkCandidate.id,
-          mpkCandidateNumber: selectedMpkCandidate.number,
-          mpkCandidateName: selectedMpkCandidate.name,
-          mpkCandidateClass: selectedMpkCandidate.className
-        } : {})
-      };
-      setVotes(prev => [...prev, fallbackVote]);
+      recordVoteLocally(buildVotePayload(`LOCAL-${Date.now()}`), true);
       setCurrentView('success');
     } finally {
       setIsSubmitting(false);
@@ -253,11 +394,15 @@ export default function App() {
       });
       const data = await res.json();
       if (data.success) {
-        setSettings(prev => ({
-          ...prev,
+        const mergedSettings = {
+          ...settings,
           ...data.settings,
-          adminPin: trimmedNewPin || prev.adminPin
-        }));
+          adminPin: trimmedNewPin || settings.adminPin
+        };
+        setSettings(mergedSettings);
+        if (data.isServerless || isServerlessRef.current) {
+          saveLocalJson(LOCAL_SETTINGS_KEY, data.settings);
+        }
         await fetchData();
       }
     } catch (err) {
@@ -390,6 +535,9 @@ export default function App() {
       const res = await fetch('/api/seed-sample-votes', { method: 'POST' });
       const data = await res.json();
       if (data.success) {
+        if ((data.isServerless || isServerlessRef.current) && Array.isArray(data.votes)) {
+          saveLocalJson(LOCAL_VOTES_KEY, mergeUniqueVotes(readLocalJson(LOCAL_VOTES_KEY, []), data.votes));
+        }
         alert(data.message);
         await fetchData();
       }
@@ -461,6 +609,7 @@ export default function App() {
         onRefreshData={fetchData}
         onClearLocalVotes={clearAllLocalVotedKeys}
         onClearSingleLocalVote={clearSingleLocalVotedKey}
+        isServerless={isServerless}
       />
 
     </div>
