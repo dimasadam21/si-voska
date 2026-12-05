@@ -27,25 +27,25 @@ export default function Navbar({ onOpenAdmin, votingOpen }) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between">
         
         {/* Brand / Logo Resmi SKANISA (Segilima Tanpa Background Putih) */}
-        <div className="flex items-center space-x-3">
-          <div className="relative group cursor-pointer flex items-center justify-center">
+        <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1 mr-2">
+          <div className="relative group cursor-pointer flex items-center justify-center flex-shrink-0">
             <img 
               src="/assets/images/skanisa-logo.png" 
               alt="Logo Resmi SMKN 1 Magelang" 
-              className="w-11 h-11 object-contain drop-shadow-[0_4px_12px_rgba(245,158,11,0.35)] transition-transform duration-300 group-hover:scale-110"
+              className="w-9 h-9 sm:w-11 sm:h-11 object-contain drop-shadow-[0_4px_12px_rgba(245,158,11,0.35)] transition-transform duration-300 group-hover:scale-110"
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center space-x-2">
-              <span className="font-serif font-black tracking-wider text-xl gold-gradient-text">
+              <span className="font-serif font-black tracking-wider text-lg sm:text-xl gold-gradient-text whitespace-nowrap">
                 Si Voska
               </span>
-              <span className="px-1.5 py-0.5 text-[9px] uppercase font-bold tracking-widest rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
+              <span className="px-1.5 py-0.5 text-[9px] uppercase font-bold tracking-widest rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex-shrink-0">
                 E-Voting
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 font-medium tracking-wide">
+            <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium tracking-wide truncate">
               Sistem Voting SKANISA • SMK Negeri 1 Magelang
             </p>
           </div>
@@ -68,7 +68,7 @@ export default function Navbar({ onOpenAdmin, votingOpen }) {
         </div>
 
         {/* Right Action: Admin Access */}
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-3 flex-shrink-0">
           <button
             onClick={onOpenAdmin}
             className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/90 text-slate-300 hover:text-amber-300 border border-slate-700/70 hover:border-amber-500/40 text-xs font-semibold transition-all shadow-sm hover:shadow-glow-gold group"

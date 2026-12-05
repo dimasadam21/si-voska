@@ -129,11 +129,11 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
 
         {/* ================= MASKOT KIRI (Robot Biru SKANISA) ================= */}
         <div className="hidden lg:flex lg:col-span-3 flex-col items-center justify-center animate-float-slow">
-          <div className="relative group w-full max-w-[260px]">
+          <div className="relative group w-full max-w-[235px]">
             <div className="absolute -inset-1.5 bg-gradient-to-r from-sky-500 to-cyan-400 rounded-3xl blur-md opacity-30 group-hover:opacity-50 transition duration-500"></div>
 
             <div className="relative bg-gradient-to-b from-slate-900/95 to-slate-950/95 p-3 rounded-3xl border border-sky-500/30 shadow-2xl flex flex-col items-center">
-              <div className="w-full h-[38vh] max-h-[340px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-sky-950/40 to-transparent">
+              <div className="w-full h-[32vh] max-h-[280px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-sky-950/40 to-transparent">
                 <img
                   src="/assets/images/mascot-left.png"
                   alt="Maskot Si Voska SKANISA (Biru)"
@@ -243,44 +243,44 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
                     )}
                   </div>
 
-                  {/* Autocomplete Suggestions Dropdown */}
+                  {/* Autocomplete Suggestions Dropdown (solid opaque background prevents text bleed-through) */}
                   {showDropdown && suggestions.length > 0 && (
-                    <div className="absolute z-50 left-0 right-0 mt-1 bg-slate-900/98 border border-amber-500/40 rounded-2xl shadow-2xl overflow-hidden max-h-52 overflow-y-auto divide-y divide-slate-800/80">
-                      <div className="px-3 py-1.5 text-[9px] uppercase font-bold text-amber-400/80 tracking-wider bg-slate-950/70">
+                    <div className="absolute z-50 left-0 right-0 mt-1.5 bg-[#0b1628] border border-amber-500/50 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.92)] overflow-y-auto max-h-52 divide-y divide-slate-800">
+                      <div className="sticky top-0 z-10 px-3.5 py-2 text-[10px] uppercase font-bold text-amber-300 tracking-wider bg-[#070f1d] border-b border-slate-800">
                         Pilih Nama Siswa (DPT SKANISA)
                       </div>
                       {suggestions.map((student, idx) => {
                         const voted = checkHasVoted(student);
                         return (
                           <div
-                            key={idx}
+                            key={student.id || idx}
                             onClick={() => handleSelectStudent(student)}
-                            className="px-3.5 py-2.5 hover:bg-slate-800/80 cursor-pointer flex items-center justify-between transition-colors group"
+                            className="px-3.5 py-2.5 bg-[#0b1628] hover:bg-slate-800 cursor-pointer flex items-center justify-between gap-2 transition-colors group"
                           >
-                            <div className="flex items-center space-x-2.5">
-                              <div className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors ${voted
+                            <div className="flex items-center space-x-2.5 min-w-0 flex-1">
+                              <div className={`w-7 h-7 rounded-lg border flex items-center justify-center flex-shrink-0 transition-colors ${voted
                                 ? 'bg-rose-950 border-rose-500/40 text-rose-400'
                                 : 'bg-sky-950 border-sky-500/30 text-sky-400 group-hover:border-amber-400'
                                 }`}>
                                 <User className="w-3.5 h-3.5" />
                               </div>
-                              <div>
-                                <p className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors">
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors truncate">
                                   {student.name}
                                 </p>
-                                <p className="text-[10px] text-slate-400">
+                                <p className="text-[10px] text-slate-400 truncate">
                                   NIS: {student.nis || '-'}
                                 </p>
                               </div>
                             </div>
 
-                            <div className="flex items-center space-x-1.5">
+                            <div className="flex items-center flex-shrink-0">
                               {singleVoteOnly && voted ? (
-                                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 whitespace-nowrap">
                                   Sudah Memilih 🔒
                                 </span>
                               ) : (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
                                   {student.className}
                                 </span>
                               )}
@@ -295,12 +295,12 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
                 {/* Status Validasi DPT & Hak Suara */}
                 {currentStudent ? (
                   isCurrentStudentVoted ? (
-                    <div className="p-3 rounded-2xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-between animate-fade-in shadow-md">
-                      <div className="flex items-center space-x-2.5">
+                    <div className="p-3 rounded-2xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-between gap-2 animate-fade-in shadow-md">
+                      <div className="flex items-center space-x-2.5 min-w-0 flex-1">
                         <div className="w-8 h-8 rounded-xl bg-rose-500/25 border border-rose-500/50 flex items-center justify-center text-rose-400 flex-shrink-0">
                           <XCircle className="w-5 h-5" />
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className="text-[10px] uppercase font-black text-rose-400 tracking-wider">
                             HAK SUARA SUDAH DIGUNAKAN
                           </p>
@@ -312,17 +312,17 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
                           </p>
                         </div>
                       </div>
-                      <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                      <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 flex-shrink-0">
                         {currentStudent.className}
                       </span>
                     </div>
                   ) : (
-                    <div className="p-2.5 rounded-xl bg-gradient-to-r from-sky-950/80 via-slate-900/90 to-amber-950/80 border border-emerald-500/40 flex items-center justify-between animate-fade-in">
-                      <div className="flex items-center space-x-2">
+                    <div className="p-2.5 rounded-xl bg-gradient-to-r from-sky-950/80 via-slate-900/90 to-amber-950/80 border border-emerald-500/40 flex items-center justify-between gap-2 animate-fade-in">
+                      <div className="flex items-center space-x-2 min-w-0 flex-1">
                         <div className="w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 flex-shrink-0">
                           <CheckCircle2 className="w-4 h-4" />
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className="text-[10px] uppercase font-bold text-emerald-400 leading-none">
                             Terverifikasi DPT Resmi
                           </p>
@@ -339,12 +339,12 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
                       </div>
                     </div>
                   )
-                ) : voterName.trim().length >= 1 && suggestions.length > 0 ? (
+                ) : !showDropdown && voterName.trim().length >= 1 && suggestions.length > 0 ? (
                   <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center space-x-2 text-sky-300 text-xs animate-fade-in">
                     <Search className="w-4 h-4 text-sky-400 flex-shrink-0" />
-                    <span>Ditemukan {suggestions.length} nama cocok di DPT. Silakan klik nama Anda pada daftar di atas.</span>
+                    <span>Ditemukan {suggestions.length} nama cocok di DPT. Klik kolom nama di atas untuk memilih.</span>
                   </div>
-                ) : voterName.trim().length >= 3 ? (
+                ) : voterName.trim().length >= 3 && suggestions.length === 0 ? (
                   <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center space-x-2 text-amber-300 text-xs animate-fade-in">
                     <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
                     <span>Nama belum terdaftar di DPT resmi. Ketik nama lengkap sesuai presensi.</span>
@@ -397,11 +397,11 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
 
         {/* ================= MASKOT KANAN (Robot Oranye SKANISA) ================= */}
         <div className="hidden lg:flex lg:col-span-3 flex-col items-center justify-center animate-float-reverse">
-          <div className="relative group w-full max-w-[260px]">
+          <div className="relative group w-full max-w-[235px]">
             <div className="absolute -inset-1.5 bg-gradient-to-r from-amber-500 to-orange-400 rounded-3xl blur-md opacity-30 group-hover:opacity-50 transition duration-500"></div>
 
             <div className="relative bg-gradient-to-b from-slate-900/95 to-slate-950/95 p-3 rounded-3xl border border-amber-500/30 shadow-2xl flex flex-col items-center">
-              <div className="w-full h-[38vh] max-h-[340px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-amber-950/40 to-transparent">
+              <div className="w-full h-[32vh] max-h-[280px] overflow-hidden rounded-2xl flex items-center justify-center bg-radial from-amber-950/40 to-transparent">
                 <img
                   src="/assets/images/mascot-right.png"
                   alt="Maskot Si Voska SKANISA (Oranye)"
