@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { User, CheckCircle2, ArrowRight, ShieldCheck, Award, Search, Sparkles, AlertTriangle, XCircle } from 'lucide-react';
 
 export default function WelcomeScreen({ onStartVoting, votingOpen, settings, students = [], votes = [], localVotedKeys = [] }) {
@@ -14,18 +14,23 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
   // Settingan default: DPT yang sudah memilih TIDAK bisa memilih lagi
   const singleVoteOnly = settings?.singleVoteOnly !== false;
 
-  // Helper: Cek apakah siswa sudah memilih (server / votes / localStorage)
+  // O(1) lookup set for voted keys (avoids linear scans across 1,789 DPT rows on every keystroke)
+  const votedKeySet = useMemo(() => {
+    const set = new Set(Array.isArray(localVotedKeys) ? localVotedKeys : []);
+    for (const v of votes || []) {
+      if (v?.voterName && v?.voterClass) {
+        set.add(`${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`);
+      }
+    }
+    return set;
+  }, [votes, localVotedKeys]);
+
+  // Helper: Cek apakah siswa sudah memilih (O(1) lookup)
   const checkHasVoted = (student) => {
     if (!student) return false;
-    const sName = student.name.trim().toLowerCase();
-    const sClass = student.className.trim().toLowerCase();
-    const key = `${sName}__${sClass}`;
     if (student.hasVoted) return true;
-    if (Array.isArray(localVotedKeys) && localVotedKeys.includes(key)) return true;
-    return (votes || []).some(v =>
-      v.voterName.trim().toLowerCase() === sName &&
-      v.voterClass.trim().toLowerCase() === sClass
-    );
+    const key = `${student.name.trim().toLowerCase()}__${student.className.trim().toLowerCase()}`;
+    return votedKeySet.has(key);
   };
 
   // Close dropdown when clicked outside
@@ -116,10 +121,8 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
   return (
     <div className="relative h-full w-full flex flex-col justify-between px-3 sm:px-6 lg:px-8 py-1.5 sm:py-2 overflow-hidden">
 
-      {/* Background Ambient Glows */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-sky-500/10 rounded-full blur-[100px] pointer-events-none"></div>
-      <div className="absolute top-1/3 left-1/4 w-[300px] h-[300px] bg-amber-500/10 rounded-full blur-[90px] pointer-events-none"></div>
-      <div className="absolute top-1/3 right-1/4 w-[300px] h-[300px] bg-indigo-500/10 rounded-full blur-[90px] pointer-events-none"></div>
+      {/* Background Ambient Glows (lightweight radial gradients instead of expensive blur filters) */}
+      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_60%_40%_at_50%_20%,rgba(14,165,233,0.12),transparent_70%),radial-gradient(circle_at_25%_35%,rgba(245,158,11,0.08),transparent_50%),radial-gradient(circle_at_75%_35%,rgba(99,102,241,0.08),transparent_50%)]"></div>
 
       {/* Main 3-Column Balanced Stage */}
       <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-6 items-center">
@@ -242,7 +245,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
 
                   {/* Autocomplete Suggestions Dropdown */}
                   {showDropdown && suggestions.length > 0 && (
-                    <div className="absolute z-50 left-0 right-0 mt-1 bg-slate-900/95 border border-amber-500/40 rounded-2xl shadow-2xl backdrop-blur-xl overflow-hidden max-h-52 overflow-y-auto divide-y divide-slate-800/80">
+                    <div className="absolute z-50 left-0 right-0 mt-1 bg-slate-900/98 border border-amber-500/40 rounded-2xl shadow-2xl overflow-hidden max-h-52 overflow-y-auto divide-y divide-slate-800/80">
                       <div className="px-3 py-1.5 text-[9px] uppercase font-bold text-amber-400/80 tracking-wider bg-slate-950/70">
                         Pilih Nama Siswa (DPT SKANISA)
                       </div>

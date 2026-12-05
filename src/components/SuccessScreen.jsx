@@ -56,9 +56,8 @@ export default function SuccessScreen({ voter, quote, quoteDuration = 3, onReset
   return (
     <div className="relative h-full w-full flex flex-col justify-center items-center py-2 sm:py-4 px-3 sm:px-6 lg:px-8 overflow-hidden">
       
-      {/* Background Decorative Halos */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-amber-500/10 rounded-full blur-[100px] pointer-events-none"></div>
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[400px] h-[200px] bg-sky-500/15 rounded-full blur-[90px] pointer-events-none"></div>
+      {/* Background Decorative Halos (lightweight radial gradients) */}
+      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_60%_45%_at_50%_45%,rgba(245,158,11,0.12),transparent_70%),radial-gradient(ellipse_45%_30%_at_50%_30%,rgba(14,165,233,0.14),transparent_70%)]"></div>
 
       <div className="relative w-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center max-h-full">
         
