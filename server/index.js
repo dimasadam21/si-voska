@@ -378,8 +378,8 @@ app.post('/api/upload-photo', upload.single('photo'), async (req, res) => {
     try {
       const { default: sharp } = await import('sharp');
       const resized = await sharp(req.file.buffer)
-        .resize(480, 560, { fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 85 })
+        .resize(800, 1000, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 92 })
         .toBuffer();
       const dataUrl = `data:image/webp;base64,${resized.toString('base64')}`;
       return res.json({ success: true, fileUrl: dataUrl });
