@@ -42,6 +42,7 @@ export default function AdminModal({
   onRefreshData,
   onClearLocalVotes,
   onClearSingleLocalVote,
+  onStudentsSync,
   isServerless = false
 }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -67,6 +68,8 @@ export default function AdminModal({
   const [studentStatusFilter, setStudentStatusFilter] = useState('ALL'); // 'ALL' | 'VOTED' | 'NOT_VOTED'
   const [studentPage, setStudentPage] = useState(1);
   const studentsPerPage = 50;
+  const [isImportingDpt, setIsImportingDpt] = useState(false);
+  const [dptImportMode, setDptImportMode] = useState('merge'); // 'merge' | 'replace'
 
   // Student Add/Edit Modal state
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
@@ -513,6 +516,12 @@ export default function AdminModal({
       if (data.success) {
         setIsStudentModalOpen(false);
         showFeedback(editingStudent ? 'Data pemilih berhasil diperbarui!' : 'Pemilih baru berhasil ditambahkan ke DPT!');
+        if (data.isServerless && onStudentsSync) {
+          const nextStudents = editingStudent
+            ? students.map(s => (String(s.id) === String(editingStudent.id) ? data.student : s))
+            : [...students, data.student];
+          onStudentsSync(nextStudents, nextStudents.length, true);
+        }
         if (onRefreshData) onRefreshData();
       } else {
         setStudentErrorMsg(data.message || 'Gagal menyimpan data pemilih');
@@ -535,6 +544,10 @@ export default function AdminModal({
       const data = await res.json();
       if (data.success) {
         showFeedback(`Pemilih ${student.name} berhasil dihapus dari DPT`);
+        if (data.isServerless && onStudentsSync) {
+          const nextStudents = students.filter(s => String(s.id) !== String(student.id));
+          onStudentsSync(nextStudents, nextStudents.length, true);
+        }
         if (onRefreshData) onRefreshData();
       } else {
         alert(data.message || 'Gagal menghapus pemilih');
@@ -641,6 +654,87 @@ export default function AdminModal({
   const handleExportWord = async () => {
     const { exportReportToWord } = await import('../utils/exportUtils');
     await exportReportToWord(votes, stats, settings);
+  };
+
+  const dynamicClassOptions = Array.from(
+    new Set([
+      ...ALL_CLASS_OPTIONS,
+      ...(students || []).map(s => String(s.className || '').trim()).filter(Boolean)
+    ])
+  ).sort((a, b) => a.localeCompare(b, 'id'));
+
+  const handleExportDptPerClass = async () => {
+    const { exportDptToExcel } = await import('../utils/exportUtils');
+    const isSpecific = studentClassFilter && studentClassFilter !== 'ALL';
+    const exportedCount = exportDptToExcel(students, votedKeySet, {
+      mode: isSpecific ? 'single_class' : 'per_class',
+      targetClass: studentClassFilter
+    });
+    showFeedback(
+      isSpecific
+        ? `Berhasil mengekspor ${exportedCount} siswa kelas "${studentClassFilter.replace('GRADE_', 'Tingkat ')}" ke Excel!`
+        : `Berhasil mengekspor ${exportedCount} siswa DPT (terpisah otomatis per kelas) ke Excel!`
+    );
+  };
+
+  const handleExportAllPerClassSheets = async () => {
+    const { exportDptToExcel } = await import('../utils/exportUtils');
+    const exportedCount = exportDptToExcel(students, votedKeySet, {
+      mode: 'per_class',
+      targetClass: 'ALL'
+    });
+    showFeedback(`Berhasil mengekspor ${exportedCount} siswa DPT ke file Excel multi-sheet per kelas!`);
+  };
+
+  const handleDownloadDptTemplate = async () => {
+    const { downloadDptTemplateExcel } = await import('../utils/exportUtils');
+    downloadDptTemplateExcel();
+    showFeedback('Template Impor DPT (.xlsx) berhasil diunduh.');
+  };
+
+  const handleImportDptExcel = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+
+    if (dptImportMode === 'replace') {
+      if (!window.confirm('Mode GANTI SEMUA akan mengganti seluruh daftar DPT saat ini dengan isi file Excel baru. Lanjutkan?')) {
+        return;
+      }
+    }
+
+    setIsImportingDpt(true);
+    try {
+      const { parseDptExcelFile } = await import('../utils/exportUtils');
+      const parsedStudents = await parseDptExcelFile(file);
+      if (!parsedStudents || parsedStudents.length === 0) {
+        alert('Tidak ditemukan data siswa yang valid di file Excel. Pastikan ada kolom "Nama" dan "Kelas" (atau nama sheet sesuai nama kelas).');
+        return;
+      }
+
+      const res = await fetch('/api/students/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ students: parsedStudents, mode: dptImportMode })
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (onStudentsSync) {
+          onStudentsSync(data.students, data.totalDpt, data.isServerless);
+        } else if (onRefreshData) {
+          onRefreshData();
+        }
+        setStudentPage(1);
+        showFeedback(data.message || `Berhasil mengimpor ${parsedStudents.length} data siswa!`);
+      } else {
+        alert(data.message || 'Gagal mengimpor data DPT dari Excel.');
+      }
+    } catch (err) {
+      console.error('Import DPT Excel error:', err);
+      alert('Gagal membaca file Excel. Pastikan format file adalah .xlsx, .xls, atau .csv yang valid.');
+    } finally {
+      setIsImportingDpt(false);
+    }
   };
 
   // Filtered voters (log suara)
@@ -1275,6 +1369,72 @@ export default function AdminModal({
                         </div>
                       </div>
 
+                      {/* Ekspor & Impor DPT Berbasis Excel (Terpisah Per Kelas) */}
+                      <div className="p-3 rounded-2xl bg-slate-900/90 border border-emerald-500/25 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-emerald-300 flex items-center space-x-1.5 mr-1">
+                            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                            <span>Excel DPT:</span>
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={handleExportAllPerClassSheets}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center space-x-1.5 transition-all shadow-sm"
+                            title="Ekspor seluruh DPT ke Excel dengan 1 sheet terpisah untuk setiap kelas"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Ekspor Per Kelas (.xlsx)</span>
+                          </button>
+
+                          {studentClassFilter !== 'ALL' && (
+                            <button
+                              type="button"
+                              onClick={handleExportDptPerClass}
+                              className="px-3 py-1.5 rounded-xl bg-teal-600/25 hover:bg-teal-600/40 text-teal-200 border border-teal-400/40 font-bold flex items-center space-x-1.5 transition-all"
+                              title="Ekspor hanya kelas yang sedang dipilih pada filter di bawah"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Ekspor Kelas {studentClassFilter.replace('GRADE_', 'Tingkat ')}</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={handleDownloadDptTemplate}
+                            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold transition-all"
+                            title="Unduh contoh format Excel untuk impor siswa"
+                          >
+                            Template Excel
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-800">
+                          <select
+                            value={dptImportMode}
+                            onChange={(e) => setDptImportMode(e.target.value)}
+                            className="px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-[11px] text-slate-200 font-semibold focus:outline-none focus:border-amber-400"
+                            title="Pilih cara menggabungkan data Excel yang diimpor"
+                          >
+                            <option value="merge">Mode: Tambah / Gabung DPT</option>
+                            <option value="replace">Mode: Ganti Seluruh DPT</option>
+                          </select>
+
+                          <label className={`px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold flex items-center space-x-1.5 cursor-pointer transition-all shadow-sm ${
+                            isImportingDpt ? 'opacity-60 pointer-events-none' : ''
+                          }`}>
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>{isImportingDpt ? 'Mengimpor...' : 'Impor DPT Excel'}</span>
+                            <input
+                              type="file"
+                              accept=".xlsx,.xls,.csv"
+                              onChange={handleImportDptExcel}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+                      </div>
+
                       {/* Search & Filter Bar */}
                       <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
                         <div className="relative w-full sm:w-72">
@@ -1294,14 +1454,14 @@ export default function AdminModal({
                             onChange={(e) => { setStudentClassFilter(e.target.value); setStudentPage(1); }}
                             className="px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
                           >
-                            <option value="ALL">Semua Kelas (49 Kelas)</option>
+                            <option value="ALL">Semua Kelas ({dynamicClassOptions.length} Kelas)</option>
                             <optgroup label="Tingkat Kelas">
                               <option value="GRADE_X">Tingkat X (Semua)</option>
                               <option value="GRADE_XI">Tingkat XI (Semua)</option>
                               <option value="GRADE_XII">Tingkat XII (Semua)</option>
                             </optgroup>
                             <optgroup label="Pilih Kelas Spesifik">
-                              {ALL_CLASS_OPTIONS.map(c => (
+                              {dynamicClassOptions.map(c => (
                                 <option key={c} value={c}>{c}</option>
                               ))}
                             </optgroup>
@@ -2465,7 +2625,7 @@ export default function AdminModal({
                   className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
                 />
                 <datalist id="classList">
-                  {ALL_CLASS_OPTIONS.map(c => (
+                  {dynamicClassOptions.map(c => (
                     <option key={c} value={c} />
                   ))}
                 </datalist>
