@@ -13,6 +13,7 @@ const LOCAL_ADMIN_PIN_KEY = 'si_voska_admin_pin';
 const LOCAL_VOTES_KEY = 'si_voska_votes';
 const LOCAL_SETTINGS_KEY = 'si_voska_settings';
 const LOCAL_RESET_AT_KEY = 'si_voska_reset_at';
+const LOCAL_IMPORTED_DPT_KEY = 'si_voska_custom_dpt';
 const LOCAL_CANDIDATES_KEYS = {
   osis: 'si_voska_osis_candidates',
   mpk: 'si_voska_mpk_candidates'
@@ -169,7 +170,10 @@ export default function App() {
 
   const [candidates, setCandidates] = useState(() => readLocalCandidates('osis') || defaultData.candidates || []);
   const [mpkCandidates, setMpkCandidates] = useState(() => readLocalCandidates('mpk') || defaultData.mpkCandidates || []);
-  const [students, setStudents] = useState(defaultStudents || []);
+  const [students, setStudents] = useState(() => {
+    const savedDpt = readLocalJson(LOCAL_IMPORTED_DPT_KEY, null);
+    return Array.isArray(savedDpt) && savedDpt.length > 0 ? savedDpt : (defaultStudents || []);
+  });
   const [votes, setVotes] = useState(() => {
     const localVotes = readLocalJson(LOCAL_VOTES_KEY, []);
     return Array.isArray(localVotes) ? localVotes : [];
@@ -268,7 +272,10 @@ export default function App() {
       }
 
       if (resStudents?.success) {
-        const baseStudents = resStudents.students || [];
+        const localCustomDpt = serverlessMode ? readLocalJson(LOCAL_IMPORTED_DPT_KEY, null) : null;
+        const baseStudents = (Array.isArray(localCustomDpt) && localCustomDpt.length > 0)
+          ? localCustomDpt
+          : (resStudents.students || []);
         const votedSet = new Set([
           ...((effectiveVotes || []).map(v => makeVoterKey(v.voterName, v.voterClass))),
           ...readLocalVotedKeys()
@@ -366,6 +373,11 @@ export default function App() {
           voterClass: activeVoter.className,
           candidateId: selectedOsisCandidate.id,
           mpkCandidateId: selectedMpkCandidate?.id,
+          studentSnapshot: activeVoter.studentId ? {
+            id: activeVoter.studentId,
+            name: activeVoter.name,
+            className: activeVoter.className
+          } : null,
           candidateSnapshot: {
             id: selectedOsisCandidate.id,
             number: selectedOsisCandidate.number,
@@ -561,6 +573,27 @@ export default function App() {
     }
   };
 
+  // Sync DPT students immediately (after Excel import or manual DPT edits)
+  const handleStudentsSync = useCallback((nextStudents, totalDptVal, serverlessFlag) => {
+    if (!Array.isArray(nextStudents)) return;
+    const votedSet = new Set([
+      ...votes.map(v => makeVoterKey(v.voterName, v.voterClass)),
+      ...readLocalVotedKeys()
+    ]);
+    const enriched = nextStudents.map(s => ({
+      ...s,
+      hasVoted: Boolean(s.hasVoted || votedSet.has(makeVoterKey(s.name, s.className)))
+    }));
+    setStudents(enriched);
+    const nextTotalDpt = Number(totalDptVal) || enriched.length;
+    setSettings(prev => ({ ...prev, totalDpt: nextTotalDpt }));
+    setStats(prev => computeStatsFromData(votes, candidates, mpkCandidates, { ...settings, totalDpt: nextTotalDpt }));
+    if (serverlessFlag || isServerlessRef.current) {
+      saveLocalJson(LOCAL_IMPORTED_DPT_KEY, enriched);
+      saveLocalJson(LOCAL_SETTINGS_KEY, { ...settings, totalDpt: nextTotalDpt });
+    }
+  }, [votes, candidates, mpkCandidates, settings]);
+
   // Admin action: seed mock votes for testing
   const handleSeedVotes = async () => {
     try {
@@ -647,6 +680,7 @@ export default function App() {
             onRefreshData={() => fetchData({ includeStudents: true })}
             onClearLocalVotes={clearAllLocalVotedKeys}
             onClearSingleLocalVote={clearSingleLocalVotedKey}
+            onStudentsSync={handleStudentsSync}
             isServerless={isServerless}
           />
         </Suspense>

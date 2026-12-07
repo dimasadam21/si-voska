@@ -713,3 +713,211 @@ function createHighlightValue(val, widthPercent, bold = false) {
     ]
   });
 }
+
+function makeUniqueSheetName(rawName, usedSet) {
+  const cleaned = String(rawName || 'Lainnya')
+    .replace(/[\\/?*[\]:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim() || 'Lainnya';
+  let base = cleaned.slice(0, 31);
+  let candidate = base;
+  let counter = 2;
+  while (usedSet.has(candidate.toLowerCase())) {
+    const suffix = `_${counter++}`;
+    candidate = `${base.slice(0, 31 - suffix.length)}${suffix}`;
+  }
+  usedSet.add(candidate.toLowerCase());
+  return candidate;
+}
+
+function buildDptSheetRows(classTitle, list, votedKeySet) {
+  const rows = [
+    [`DAFTAR PEMILIH TETAP (DPT) - ${classTitle.toUpperCase()} - SMKN 1 MAGELANG`],
+    [`Total Siswa: ${list.length} | Waktu Unduh: ${formatIndonesianDate(new Date())}`],
+    [],
+    ['No.', 'NIS', 'Nama Lengkap Siswa', 'Kelas', 'Status Memilih']
+  ];
+  list.forEach((s, idx) => {
+    const key = `${String(s.name || '').trim().toLowerCase()}__${String(s.className || '').trim().toLowerCase()}`;
+    const hasVoted = Boolean(s.hasVoted || votedKeySet?.has(key));
+    rows.push([
+      idx + 1,
+      s.nis ? String(s.nis) : '-',
+      s.name || '',
+      s.className || '',
+      hasVoted ? 'Sudah Memilih' : 'Belum Memilih'
+    ]);
+  });
+  return rows;
+}
+
+/**
+ * Ekspor DPT Siswa ke Excel (.xlsx):
+ * - mode: 'per_class' -> Rekap + Semua DPT + 1 sheet terpisah untuk setiap kelas
+ * - mode: 'single_class' -> Ekspor 1 kelas spesifik saja (mis. X TKP)
+ */
+export function exportDptToExcel(students = [], votedKeySet = new Set(), { mode = 'per_class', targetClass = 'ALL' } = {}) {
+  const wb = XLSX.utils.book_new();
+  const usedSheets = new Set();
+  const dateTag = new Date().toISOString().slice(0, 10);
+
+  const sortedStudents = [...(students || [])].sort((a, b) => {
+    const clsCmp = String(a.className || '').localeCompare(String(b.className || ''), 'id');
+    return clsCmp !== 0 ? clsCmp : String(a.name || '').localeCompare(String(b.name || ''), 'id');
+  });
+
+  const dptCols = [{ wch: 6 }, { wch: 14 }, { wch: 36 }, { wch: 16 }, { wch: 18 }];
+
+  if (mode === 'single_class' && targetClass && targetClass !== 'ALL') {
+    const filtered = sortedStudents.filter((s) => {
+      const cls = String(s.className || '');
+      if (targetClass === 'GRADE_X') return cls.startsWith('X ');
+      if (targetClass === 'GRADE_XI') return cls.startsWith('XI ');
+      if (targetClass === 'GRADE_XII') return cls.startsWith('XII ');
+      return cls.toLowerCase() === targetClass.toLowerCase();
+    });
+
+    const label = targetClass.startsWith('GRADE_') ? `Tingkat_${targetClass.replace('GRADE_', '')}` : targetClass;
+    const ws = XLSX.utils.aoa_to_sheet(buildDptSheetRows(`Kelas ${label}`, filtered, votedKeySet));
+    ws['!cols'] = dptCols;
+    XLSX.utils.book_append_sheet(wb, ws, makeUniqueSheetName(`DPT ${label}`, usedSheets));
+    const safeFileClass = label.replace(/[^a-zA-Z0-9_-]+/g, '_');
+    XLSX.writeFile(wb, `DPT_Kelas_${safeFileClass}_SMKN1Magelang_${dateTag}.xlsx`);
+    return filtered.length;
+  }
+
+  // Group siswa berdasarkan kelas masing-masing
+  const classMap = new Map();
+  for (const s of sortedStudents) {
+    const cls = String(s.className || 'Tanpa Kelas').trim() || 'Tanpa Kelas';
+    if (!classMap.has(cls)) classMap.set(cls, []);
+    classMap.get(cls).push(s);
+  }
+
+  // Sheet 1: Rekapitulasi Per Kelas
+  const recapRows = [
+    ['REKAPITULASI DAFTAR PEMILIH TETAP (DPT) PER KELAS - SMKN 1 MAGELANG'],
+    [`Total Kelas: ${classMap.size} | Total Siswa: ${sortedStudents.length} | Waktu Unduh: ${formatIndonesianDate(new Date())}`],
+    [],
+    ['No.', 'Kelas', 'Jumlah Siswa', 'Sudah Memilih', 'Belum Memilih', 'Partisipasi (%)']
+  ];
+  let clsIdx = 1;
+  for (const [clsName, list] of classMap.entries()) {
+    const votedCount = list.filter((s) => {
+      const key = `${String(s.name || '').trim().toLowerCase()}__${String(s.className || '').trim().toLowerCase()}`;
+      return Boolean(s.hasVoted || votedKeySet?.has(key));
+    }).length;
+    const unvoted = Math.max(0, list.length - votedCount);
+    const pct = list.length > 0 ? `${((votedCount / list.length) * 100).toFixed(1)}%` : '0.0%';
+    recapRows.push([clsIdx++, clsName, list.length, votedCount, unvoted, pct]);
+  }
+  const wsRecap = XLSX.utils.aoa_to_sheet(recapRows);
+  wsRecap['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 15 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
+  XLSX.utils.book_append_sheet(wb, wsRecap, makeUniqueSheetName('Rekap_Per_Kelas', usedSheets));
+
+  // Sheet 2: Gabungan Semua DPT
+  const wsAll = XLSX.utils.aoa_to_sheet(buildDptSheetRows('Semua Kelas', sortedStudents, votedKeySet));
+  wsAll['!cols'] = dptCols;
+  XLSX.utils.book_append_sheet(wb, wsAll, makeUniqueSheetName('Semua_DPT', usedSheets));
+
+  // Sheet 3..N: 1 Sheet tersendiri per kelas
+  for (const [clsName, list] of classMap.entries()) {
+    const wsClass = XLSX.utils.aoa_to_sheet(buildDptSheetRows(`Kelas ${clsName}`, list, votedKeySet));
+    wsClass['!cols'] = dptCols;
+    XLSX.utils.book_append_sheet(wb, wsClass, makeUniqueSheetName(clsName, usedSheets));
+  }
+
+  XLSX.writeFile(wb, `DPT_Per_Kelas_SMKN1Magelang_${dateTag}.xlsx`);
+  return sortedStudents.length;
+}
+
+/**
+ * Unduh Template Excel siap isi untuk Impor DPT Siswa.
+ */
+export function downloadDptTemplateExcel() {
+  const wb = XLSX.utils.book_new();
+  const sampleAll = [
+    ['No.', 'NIS', 'Nama Lengkap Siswa', 'Kelas'],
+    [1, '2626001', 'Contoh Nama Siswa Pertama', 'X TKP'],
+    [2, '2626002', 'Contoh Nama Siswa Kedua', 'XI RPL 1']
+  ];
+  const wsAll = XLSX.utils.aoa_to_sheet(sampleAll);
+  wsAll['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 36 }, { wch: 16 }];
+  XLSX.utils.book_append_sheet(wb, wsAll, 'Data_DPT');
+
+  const samplePerClass = [
+    ['No.', 'NIS', 'Nama Lengkap Siswa'],
+    [1, '2626003', 'Jika tanpa kolom Kelas, nama sheet dipakai sebagai Kelas']
+  ];
+  const wsPerClass = XLSX.utils.aoa_to_sheet(samplePerClass);
+  wsPerClass['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 48 }];
+  XLSX.utils.book_append_sheet(wb, wsPerClass, 'X DKV A');
+
+  XLSX.writeFile(wb, 'Template_Impor_DPT_SiVoska.xlsx');
+}
+
+/**
+ * Membaca file Excel (.xlsx / .xls / .csv) menjadi daftar siswa DPT terstruktur.
+ * Mendukung file 1 sheet gabungan maupun file multi-sheet per kelas.
+ */
+export async function parseDptExcelFile(file) {
+  const buffer = await file.arrayBuffer();
+  const wb = XLSX.read(buffer, { type: 'array' });
+  const parsedStudents = [];
+  const skipSheetNames = new Set(['rekap_per_kelas', 'rekapitulasi', 'petunjuk', 'panduan']);
+
+  // Jika workbook hasil ekspor memiliki Semua_DPT dan sheet per kelas sekaligus, hindari pembacaan ganda
+  const sheetNames = wb.SheetNames || [];
+  const hasCombinedAndPerClass =
+    sheetNames.some((n) => n.toLowerCase() === 'semua_dpt') && sheetNames.length > 2;
+
+  for (const sheetName of sheetNames) {
+    const lowerSheet = sheetName.trim().toLowerCase();
+    if (skipSheetNames.has(lowerSheet)) continue;
+    if (hasCombinedAndPerClass && lowerSheet !== 'semua_dpt') continue;
+
+    const sheet = wb.Sheets[sheetName];
+    const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    if (!Array.isArray(matrix) || matrix.length === 0) continue;
+
+    // Cari baris header (mengandung kolom Nama)
+    let headerIdx = -1;
+    let nameCol = -1;
+    let classCol = -1;
+    let nisCol = -1;
+
+    for (let r = 0; r < Math.min(matrix.length, 15); r++) {
+      const row = matrix[r].map((cell) => String(cell || '').trim().toLowerCase());
+      const foundNameIdx = row.findIndex((h) => h.includes('nama'));
+      if (foundNameIdx !== -1) {
+        headerIdx = r;
+        nameCol = foundNameIdx;
+        classCol = row.findIndex((h) => h.includes('kelas') || h.includes('rombel') || h === 'class');
+        nisCol = row.findIndex((h) => h === 'nis' || h.includes('nisn') || h.includes('induk'));
+        break;
+      }
+    }
+
+    if (headerIdx === -1 || nameCol === -1) continue;
+
+    const fallbackSheetClass = sheetName.replace(/^dpt\s+/i, '').trim();
+    for (let r = headerIdx + 1; r < matrix.length; r++) {
+      const row = matrix[r];
+      if (!Array.isArray(row)) continue;
+      const rawName = String(row[nameCol] ?? '').trim();
+      if (!rawName || /^(total|jumlah|rekap)/i.test(rawName)) continue;
+
+      const rawClass = classCol !== -1 ? String(row[classCol] ?? '').trim() : fallbackSheetClass;
+      if (!rawClass) continue;
+
+      const rawNis = nisCol !== -1 ? String(row[nisCol] ?? '').trim() : '';
+      parsedStudents.push({
+        name: rawName,
+        className: rawClass,
+        nis: rawNis === '-' ? '' : rawNis
+      });
+    }
+  }
+
+  return parsedStudents;
+}

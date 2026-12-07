@@ -242,7 +242,98 @@ app.delete('/api/students/:id', (req, res) => {
   db.settings.totalDpt = db.students.length;
   saveData(db);
 
-  res.json({ success: true, deleted, message: `Pemilih ${deleted.name} berhasil dihapus dari DPT` });
+  res.json({ success: true, deleted, isServerless: IS_VERCEL, message: `Pemilih ${deleted.name} berhasil dihapus dari DPT` });
+});
+
+// POST Import DPT Students from Excel (.xlsx / .xls / .csv)
+app.post('/api/students/import', (req, res) => {
+  const { students: incoming, mode = 'merge' } = req.body;
+  if (!Array.isArray(incoming) || incoming.length === 0) {
+    return res.status(400).json({ success: false, message: 'Data siswa dari file Excel kosong atau format kolom tidak sesuai' });
+  }
+
+  const normalizedRows = [];
+  const seenInBatch = new Set();
+  for (const row of incoming) {
+    const name = String(row?.name || '').trim();
+    const className = String(row?.className || '').trim();
+    const nis = row?.nis ? String(row.nis).trim() : '';
+    if (!name || !className) continue;
+    const key = `${name.toLowerCase()}__${className.toLowerCase()}`;
+    if (seenInBatch.has(key)) continue;
+    seenInBatch.add(key);
+    normalizedRows.push({ name, className, nis });
+  }
+
+  if (normalizedRows.length === 0) {
+    return res.status(400).json({ success: false, message: 'Tidak ada baris valid (wajib memiliki kolom Nama dan Kelas)' });
+  }
+
+  let addedCount = 0;
+  let updatedCount = 0;
+  let skippedCount = 0;
+
+  if (mode === 'replace') {
+    db.students = normalizedRows.map((row, idx) => ({
+      id: `STD-${String(idx + 1).padStart(4, '0')}`,
+      name: row.name,
+      className: row.className,
+      nis: row.nis
+    }));
+    addedCount = db.students.length;
+  } else {
+    const existingMap = new Map();
+    (db.students || []).forEach((s) => {
+      const key = `${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`;
+      existingMap.set(key, s);
+    });
+
+    let nextIndex = (db.students || []).length + 1;
+    for (const row of normalizedRows) {
+      const key = `${row.name.toLowerCase()}__${row.className.toLowerCase()}`;
+      const existing = existingMap.get(key);
+      if (existing) {
+        if (row.nis && !existing.nis) {
+          existing.nis = row.nis;
+          updatedCount++;
+        } else {
+          skippedCount++;
+        }
+      } else {
+        const newStudent = {
+          id: `STD-${String(nextIndex++).padStart(4, '0')}`,
+          name: row.name,
+          className: row.className,
+          nis: row.nis
+        };
+        db.students.push(newStudent);
+        existingMap.set(key, newStudent);
+        addedCount++;
+      }
+    }
+  }
+
+  db.settings.totalDpt = db.students.length;
+  saveData(db);
+
+  const votedKeySet = new Set((db.votes || []).map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`));
+  const enriched = db.students.map(s => ({
+    ...s,
+    hasVoted: votedKeySet.has(`${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`)
+  }));
+
+  res.json({
+    success: true,
+    isServerless: IS_VERCEL,
+    addedCount,
+    updatedCount,
+    skippedCount,
+    totalDpt: db.students.length,
+    students: enriched,
+    message: mode === 'replace'
+      ? `Berhasil mengganti seluruh DPT dengan ${addedCount} siswa dari Excel.`
+      : `Impor selesai: ${addedCount} siswa baru ditambahkan${updatedCount ? `, ${updatedCount} NIS diperbarui` : ''}${skippedCount ? `, ${skippedCount} duplikat dilewati` : ''}.`
+  });
 });
 
 // POST Verify Admin PIN
@@ -466,10 +557,21 @@ app.post('/api/vote', (req, res) => {
   const normClass = trimmedClass.toLowerCase();
 
   // 1. Validasi: Wajib terdaftar di DPT resmi (tidak bisa memilih jika tidak terdaftar)
-  const matchedStudent = (db.students || []).find(s =>
+  let matchedStudent = (db.students || []).find(s =>
     s.name.trim().toLowerCase() === normName &&
     s.className.trim().toLowerCase() === normClass
   );
+  if (!matchedStudent && IS_VERCEL && req.body.studentSnapshot && String(req.body.studentSnapshot.id || '').startsWith('STD-')) {
+    const snapName = String(req.body.studentSnapshot.name || '').trim();
+    const snapClass = String(req.body.studentSnapshot.className || '').trim();
+    if (snapName.toLowerCase() === normName && snapClass.toLowerCase() === normClass) {
+      matchedStudent = {
+        id: String(req.body.studentSnapshot.id),
+        name: snapName,
+        className: snapClass
+      };
+    }
+  }
 
   if (!matchedStudent) {
     return res.status(403).json({

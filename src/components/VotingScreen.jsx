@@ -193,35 +193,43 @@ export default function VotingScreen({
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent pointer-events-none"></div>
             </div>
 
-            {/* Candidate Name & Class */}
-            <div className="text-center my-1">
-              <h3 className={`font-bold text-white font-serif tracking-wide truncate px-0.5 ${
-                activeCandidates.length >= 6 ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-sm'
-              }`}>
+            {/* Candidate Name & Class (Proportional, crisp, and clearly readable) */}
+            <div className="text-center my-1.5 flex-shrink-0">
+              <h3 className={`font-extrabold text-white font-serif tracking-wide leading-tight line-clamp-2 px-1 ${
+                activeCandidates.length >= 6
+                  ? 'text-xs sm:text-sm xl:text-[15px] min-h-[2.4em]'
+                  : 'text-sm sm:text-base lg:text-lg min-h-[2.4em]'
+              } flex items-center justify-center`}>
                 {candidate.name}
               </h3>
 
-              <div className="mt-0.5">
-                <span className="inline-block px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/20 truncate max-w-full">
+              <div className="mt-1">
+                <span className={`inline-block rounded-full font-bold bg-sky-500/15 text-sky-200 border border-sky-400/35 truncate max-w-full ${
+                  activeCandidates.length >= 6
+                    ? 'px-2.5 py-0.5 text-[10px] sm:text-xs'
+                    : 'px-3 py-1 text-[11px] sm:text-xs'
+                }`}>
                   {candidate.className}
                 </span>
               </div>
             </div>
 
-            {/* Action Button: PILIH NO. XX */}
-            <div className="pt-0.5">
+            {/* Action Button: PILIH NO. XX (Large & high-contrast for OSIS & MPK) */}
+            <div className="pt-1 flex-shrink-0">
               <button
                 type="button"
                 onClick={() => handleSelectCandidate(candidate)}
-                className={`w-full py-2 px-2 rounded-xl text-slate-950 font-black tracking-wider uppercase transition-all duration-300 flex items-center justify-center space-x-1 group/btn ${
-                  activeCandidates.length >= 6 ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-sm'
+                className={`w-full px-2.5 rounded-xl text-slate-950 font-black tracking-wider uppercase transition-all duration-200 flex items-center justify-center space-x-1.5 group/btn ${
+                  activeCandidates.length >= 6
+                    ? 'py-2.5 sm:py-3 text-xs sm:text-sm'
+                    : 'py-3 sm:py-3.5 text-sm sm:text-base'
                 } ${
                   isMpkStage
                     ? 'bg-gradient-to-r from-sky-400 via-cyan-300 to-sky-500 hover:from-sky-300 hover:to-cyan-400 shadow-glow-blue'
                     : 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-600 hover:from-amber-400 hover:to-amber-500 shadow-glow-gold hover:shadow-glow-blue'
                 }`}
               >
-                <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[3] group-hover/btn:scale-110 transition-transform" />
+                <Check className={`${activeCandidates.length >= 6 ? 'w-4 h-4' : 'w-4 h-4 sm:w-5 sm:h-5'} stroke-[3] group-hover/btn:scale-110 transition-transform`} />
                 <span>PILIH NO. {candidate.number}</span>
               </button>
             </div>
