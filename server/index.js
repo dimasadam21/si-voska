@@ -10,7 +10,8 @@ import { generateExcelBuffer, generateWordBuffer } from './reportGenerators.js';
 import {
   isSupabaseActive,
   getSupabaseStatus,
-  ensureSeeded,
+  canUseSupabase,
+  getLastSupabaseError,
   sbGetSettings,
   sbSaveSettings,
   sbGetCandidates,
@@ -40,7 +41,7 @@ const PORT = process.env.PORT || 5000;
 const IS_VERCEL = !!process.env.VERCEL;
 
 const USE_SUPABASE = isSupabaseActive();
-const IS_SERVERLESS_MEMORY = IS_VERCEL && !USE_SUPABASE;
+const FALLBACK_SERVERLESS = IS_VERCEL;
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
@@ -169,33 +170,24 @@ function asyncRoute(handler) {
 // Health / Sync Status
 app.get('/api/health', asyncRoute(async (req, res) => {
   const status = getSupabaseStatus();
-  let dbConnected = false;
-  let dbError = null;
-  if (status.active) {
-    try {
-      await ensureSeeded(db);
-      dbConnected = true;
-    } catch (err) {
-      dbError = err.message || 'Gagal terhubung ke Supabase';
-    }
-  }
+  const dbConnected = status.active ? await canUseSupabase(db, { force: true }) : false;
+  const dbError = dbConnected ? null : (getLastSupabaseError() || null);
   res.json({
     success: true,
     supabase: { ...status, dbConnected, dbError },
-    isServerless: IS_SERVERLESS_MEMORY
+    isServerless: FALLBACK_SERVERLESS && !dbConnected
   });
 }));
 
 // GET Settings
 app.get('/api/settings', asyncRoute(async (req, res) => {
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (await canUseSupabase(db)) {
     const settings = await sbGetSettings(db.settings);
     const { adminPin, ...safeSettings } = settings;
     return res.json({ success: true, settings: safeSettings, isServerless: false });
   }
   const { adminPin, ...safeSettings } = db.settings;
-  res.json({ success: true, settings: safeSettings, isServerless: IS_SERVERLESS_MEMORY });
+  res.json({ success: true, settings: safeSettings, isServerless: FALLBACK_SERVERLESS });
 }));
 
 // GET Master Student List (DPT) with Voting Status
@@ -204,9 +196,9 @@ app.get('/api/students', asyncRoute(async (req, res) => {
   const classFilter = req.query.className || '';
   let list = db.students || defaultStudents;
   let votesList = db.votes || [];
+  const useSb = await canUseSupabase(db);
 
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (useSb) {
     [list, votesList] = await Promise.all([sbGetStudents(), sbGetVotes()]);
   }
 
@@ -230,7 +222,7 @@ app.get('/api/students', asyncRoute(async (req, res) => {
     enriched = enriched.filter(s => s.className.toLowerCase().includes(classFilter.toLowerCase()));
   }
 
-  res.json({ success: true, count: enriched.length, totalDpt: list.length, students: enriched, isServerless: IS_SERVERLESS_MEMORY });
+  res.json({ success: true, count: enriched.length, totalDpt: list.length, students: enriched, isServerless: useSb ? false : FALLBACK_SERVERLESS });
 }));
 
 // POST Add Student to DPT
@@ -243,8 +235,7 @@ app.post('/api/students', asyncRoute(async (req, res) => {
   const trimmedName = name.trim();
   const trimmedClass = className.trim();
 
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (await canUseSupabase(db)) {
     const [studentsList, settings] = await Promise.all([sbGetStudents(), sbGetSettings(db.settings)]);
     const exists = studentsList.some(s =>
       s.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
@@ -284,7 +275,7 @@ app.post('/api/students', asyncRoute(async (req, res) => {
   db.settings.totalDpt = db.students.length;
   saveData(db);
 
-  res.json({ success: true, student: newStudent, isServerless: IS_SERVERLESS_MEMORY, message: 'Pemilih berhasil ditambahkan ke DPT' });
+  res.json({ success: true, student: newStudent, isServerless: FALLBACK_SERVERLESS, message: 'Pemilih berhasil ditambahkan ke DPT' });
 }));
 
 // PUT Edit Student in DPT
@@ -296,8 +287,7 @@ app.put('/api/students/:id', asyncRoute(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Nama dan kelas pemilih wajib diisi' });
   }
 
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (await canUseSupabase(db)) {
     const studentsList = await sbGetStudents();
     const current = studentsList.find(s => String(s.id) === String(id));
     if (!current) {
@@ -339,15 +329,14 @@ app.put('/api/students/:id', asyncRoute(async (req, res) => {
   }
 
   saveData(db);
-  res.json({ success: true, student: db.students[idx], isServerless: IS_SERVERLESS_MEMORY, message: 'Data pemilih berhasil diperbarui' });
+  res.json({ success: true, student: db.students[idx], isServerless: FALLBACK_SERVERLESS, message: 'Data pemilih berhasil diperbarui' });
 }));
 
 // DELETE Student from DPT
 app.delete('/api/students/:id', asyncRoute(async (req, res) => {
   const { id } = req.params;
 
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (await canUseSupabase(db)) {
     const [studentsList, settings] = await Promise.all([sbGetStudents(), sbGetSettings(db.settings)]);
     const target = studentsList.find(s => String(s.id) === String(id));
     if (!target) {
@@ -367,7 +356,7 @@ app.delete('/api/students/:id', asyncRoute(async (req, res) => {
   db.settings.totalDpt = db.students.length;
   saveData(db);
 
-  res.json({ success: true, deleted, isServerless: IS_SERVERLESS_MEMORY, message: `Pemilih ${deleted.name} berhasil dihapus dari DPT` });
+  res.json({ success: true, deleted, isServerless: FALLBACK_SERVERLESS, message: `Pemilih ${deleted.name} berhasil dihapus dari DPT` });
 }));
 
 // POST Import DPT Students from Excel (.xlsx / .xls / .csv)
@@ -400,8 +389,8 @@ app.post('/api/students/import', asyncRoute(async (req, res) => {
   let finalStudents = [];
   let votesList = db.votes || [];
 
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  const useSb = await canUseSupabase(db);
+  if (useSb) {
     const [existingStudents, currentVotes, currentSettings] = await Promise.all([
       sbGetStudents(),
       sbGetVotes(),
@@ -516,7 +505,7 @@ app.post('/api/students/import', asyncRoute(async (req, res) => {
 
   res.json({
     success: true,
-    isServerless: IS_SERVERLESS_MEMORY,
+    isServerless: useSb ? false : FALLBACK_SERVERLESS,
     addedCount,
     updatedCount,
     skippedCount,
@@ -532,15 +521,16 @@ app.post('/api/students/import', asyncRoute(async (req, res) => {
 app.post('/api/admin/login', asyncRoute(async (req, res) => {
   const { pin } = req.body;
   let activePin = db.settings.adminPin;
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  const useSb = await canUseSupabase(db);
+  if (useSb) {
     const settings = await sbGetSettings(db.settings);
     activePin = settings.adminPin;
   }
+  const serverlessFlag = useSb ? false : FALLBACK_SERVERLESS;
   if (String(pin || '').trim() === String(activePin || 'qulyani').trim()) {
-    res.json({ success: true, token: 'authenticated-skanisa-admin', isServerless: IS_SERVERLESS_MEMORY });
+    res.json({ success: true, token: 'authenticated-skanisa-admin', isServerless: serverlessFlag });
   } else {
-    res.status(401).json({ success: false, message: 'PIN Admin tidak valid', isServerless: IS_SERVERLESS_MEMORY });
+    res.status(401).json({ success: false, message: 'PIN Admin tidak valid', isServerless: serverlessFlag });
   }
 }));
 
@@ -548,8 +538,7 @@ app.post('/api/admin/login', asyncRoute(async (req, res) => {
 app.post('/api/settings', asyncRoute(async (req, res) => {
   const { quote, totalDpt, electionTitle, votingOpen, singleVoteOnly, newPin, quoteDuration } = req.body;
 
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (await canUseSupabase(db)) {
     const nextSettings = await sbGetSettings(db.settings);
     if (quote !== undefined) nextSettings.quote = quote;
     if (quoteDuration !== undefined) nextSettings.quoteDuration = Math.max(1, parseInt(quoteDuration, 10) || 3);
@@ -577,7 +566,7 @@ app.post('/api/settings', asyncRoute(async (req, res) => {
 
   saveData(db);
   const { adminPin, ...safeSettings } = db.settings;
-  res.json({ success: true, settings: safeSettings, isServerless: IS_SERVERLESS_MEMORY, message: 'Pengaturan berhasil disimpan' });
+  res.json({ success: true, settings: safeSettings, isServerless: FALLBACK_SERVERLESS, message: 'Pengaturan berhasil disimpan' });
 }));
 
 // Shared helper to register CRUD endpoints for OSIS and MPK candidate lists
@@ -585,12 +574,11 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
   const role = listKey === 'mpkCandidates' ? 'mpk' : 'osis';
 
   app.get(basePath, asyncRoute(async (req, res) => {
-    if (isSupabaseActive()) {
-      await ensureSeeded(db);
+    if (await canUseSupabase(db)) {
       const list = await sbGetCandidates(role);
       return res.json({ success: true, candidates: list, isServerless: false });
     }
-    res.json({ success: true, candidates: db[listKey] || [], isServerless: IS_SERVERLESS_MEMORY });
+    res.json({ success: true, candidates: db[listKey] || [], isServerless: FALLBACK_SERVERLESS });
   }));
 
   app.post(basePath, asyncRoute(async (req, res) => {
@@ -599,8 +587,7 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
       return res.status(400).json({ success: false, message: `Nama ${roleLabel} wajib diisi` });
     }
 
-    if (isSupabaseActive()) {
-      await ensureSeeded(db);
+    if (await canUseSupabase(db)) {
       const list = await sbGetCandidates(role);
       const nextId = list.length > 0 ? Math.max(...list.map(c => c.id)) + 1 : 1;
       const formattedNum = String(list.length + 1).padStart(2, '0');
@@ -644,15 +631,14 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
 
     list.push(newCandidate);
     saveData(db);
-    res.json({ success: true, candidate: newCandidate, candidates: list, isServerless: IS_SERVERLESS_MEMORY, message: `${roleLabel} berhasil ditambahkan` });
+    res.json({ success: true, candidate: newCandidate, candidates: list, isServerless: FALLBACK_SERVERLESS, message: `${roleLabel} berhasil ditambahkan` });
   }));
 
   app.post(`${basePath}/:id`, asyncRoute(async (req, res) => {
     const id = parseInt(req.params.id, 10);
     const { name, className, motto, vision, mission, photo, color, number } = req.body;
 
-    if (isSupabaseActive()) {
-      await ensureSeeded(db);
+    if (await canUseSupabase(db)) {
       const list = await sbGetCandidates(role);
       const candidate = list.find(c => c.id === id);
       if (!candidate) {
@@ -686,14 +672,13 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
     if (color) candidate.color = color;
 
     saveData(db);
-    res.json({ success: true, candidate, candidates: list, isServerless: IS_SERVERLESS_MEMORY, message: 'Data calon berhasil diperbarui' });
+    res.json({ success: true, candidate, candidates: list, isServerless: FALLBACK_SERVERLESS, message: 'Data calon berhasil diperbarui' });
   }));
 
   app.delete(`${basePath}/:id`, asyncRoute(async (req, res) => {
     const id = parseInt(req.params.id, 10);
 
-    if (isSupabaseActive()) {
-      await ensureSeeded(db);
+    if (await canUseSupabase(db)) {
       const list = await sbGetCandidates(role);
       const index = list.findIndex(c => c.id === id);
       if (index === -1) {
@@ -727,7 +712,7 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
     });
 
     saveData(db);
-    res.json({ success: true, candidates: list, isServerless: IS_SERVERLESS_MEMORY, message: `${roleLabel} nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
+    res.json({ success: true, candidates: list, isServerless: FALLBACK_SERVERLESS, message: `${roleLabel} nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
   }));
 }
 
@@ -796,9 +781,9 @@ app.get('/api/stats', asyncRoute(async (req, res) => {
   let activeOsis = db.candidates;
   let activeMpk = db.mpkCandidates;
   let activeVotes = db.votes;
+  const useSb = await canUseSupabase(db);
 
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (useSb) {
     const [sbSettings, sbCands, sbVotes] = await Promise.all([
       sbGetSettings(db.settings),
       sbGetCandidates(null),
@@ -820,7 +805,7 @@ app.get('/api/stats', asyncRoute(async (req, res) => {
 
   res.json({
     success: true,
-    isServerless: IS_SERVERLESS_MEMORY,
+    isServerless: useSb ? false : FALLBACK_SERVERLESS,
     totalDpt,
     totalVotes,
     totalAbstain,
@@ -834,8 +819,7 @@ app.get('/api/stats', asyncRoute(async (req, res) => {
 
 // GET All Votes (for Admin and Export)
 app.get('/api/votes', asyncRoute(async (req, res) => {
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (await canUseSupabase(db)) {
     const votesList = await sbGetVotes();
     return res.json({
       success: true,
@@ -846,7 +830,7 @@ app.get('/api/votes', asyncRoute(async (req, res) => {
   }
   res.json({
     success: true,
-    isServerless: IS_SERVERLESS_MEMORY,
+    isServerless: FALLBACK_SERVERLESS,
     total: db.votes.length,
     votes: db.votes
   });
@@ -854,7 +838,7 @@ app.get('/api/votes', asyncRoute(async (req, res) => {
 
 // POST Register a Vote
 app.post('/api/vote', asyncRoute(async (req, res) => {
-  const useSb = isSupabaseActive();
+  const useSb = await canUseSupabase(db);
   let activeSettings = db.settings;
   let activeStudents = db.students || [];
   let activeVotes = db.votes || [];
@@ -862,7 +846,6 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
   let activeMpk = db.mpkCandidates || [];
 
   if (useSb) {
-    await ensureSeeded(db);
     const [sbSettings, sbCands, sbStuds, sbVotes] = await Promise.all([
       sbGetSettings(db.settings),
       sbGetCandidates(null),
@@ -875,6 +858,8 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
     activeStudents = sbStuds;
     activeVotes = sbVotes;
   }
+
+  const serverlessFallback = !useSb && FALLBACK_SERVERLESS;
 
   if (!activeSettings.votingOpen) {
     return res.status(403).json({ success: false, message: 'Sesi pemilihan sedang ditutup oleh panitia' });
@@ -898,7 +883,7 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
     s.name.trim().toLowerCase() === normName &&
     s.className.trim().toLowerCase() === normClass
   );
-  if (!matchedStudent && IS_SERVERLESS_MEMORY && req.body.studentSnapshot && String(req.body.studentSnapshot.id || '').startsWith('STD-')) {
+  if (!matchedStudent && serverlessFallback && req.body.studentSnapshot && String(req.body.studentSnapshot.id || '').startsWith('STD-')) {
     const snapName = String(req.body.studentSnapshot.name || '').trim();
     const snapClass = String(req.body.studentSnapshot.className || '').trim();
     if (snapName.toLowerCase() === normName && snapClass.toLowerCase() === normClass) {
@@ -934,7 +919,7 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
 
   const cid = parseInt(candidateId, 10);
   let candidate = activeOsis.find(c => c.id === cid);
-  if (!candidate && IS_SERVERLESS_MEMORY && candidateSnapshot && parseInt(candidateSnapshot.id, 10) === cid && candidateSnapshot.name) {
+  if (!candidate && serverlessFallback && candidateSnapshot && parseInt(candidateSnapshot.id, 10) === cid && candidateSnapshot.name) {
     candidate = {
       id: cid,
       number: candidateSnapshot.number || String(cid).padStart(2, '0'),
@@ -950,7 +935,7 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
   if (mpkCandidateId !== undefined && mpkCandidateId !== null) {
     const mpkCid = parseInt(mpkCandidateId, 10);
     mpkCandidate = activeMpk.find(c => c.id === mpkCid);
-    if (!mpkCandidate && IS_SERVERLESS_MEMORY && mpkCandidateSnapshot && parseInt(mpkCandidateSnapshot.id, 10) === mpkCid && mpkCandidateSnapshot.name) {
+    if (!mpkCandidate && serverlessFallback && mpkCandidateSnapshot && parseInt(mpkCandidateSnapshot.id, 10) === mpkCid && mpkCandidateSnapshot.name) {
       mpkCandidate = {
         id: mpkCid,
         number: mpkCandidateSnapshot.number || String(mpkCid).padStart(2, '0'),
@@ -992,7 +977,7 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
 
   res.json({
     success: true,
-    isServerless: IS_SERVERLESS_MEMORY,
+    isServerless: serverlessFallback,
     message: 'Suara Anda berhasil dicatat secara sah!',
     quote: activeSettings.quote,
     voteId: newVote.id,
@@ -1003,8 +988,7 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
 // POST Reset Votes (Requires Admin PIN)
 app.post('/api/reset-votes', asyncRoute(async (req, res) => {
   const { pin } = req.body;
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (await canUseSupabase(db)) {
     const settings = await sbGetSettings(db.settings);
     if (String(pin || '').trim() !== String(settings.adminPin || 'qulyani').trim()) {
       return res.status(401).json({ success: false, message: 'PIN Admin salah, reset dibatalkan' });
@@ -1019,15 +1003,14 @@ app.post('/api/reset-votes', asyncRoute(async (req, res) => {
 
   db.votes = [];
   saveData(db);
-  res.json({ success: true, isServerless: IS_SERVERLESS_MEMORY, message: 'Seluruh data suara berhasil direset' });
+  res.json({ success: true, isServerless: FALLBACK_SERVERLESS, message: 'Seluruh data suara berhasil direset' });
 }));
 
 // POST Reset Vote for Single Student (Allow individual student to vote again)
 app.post('/api/students/:id/reset-vote', asyncRoute(async (req, res) => {
   const { id } = req.params;
 
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (await canUseSupabase(db)) {
     const studentsList = await sbGetStudents();
     const student = studentsList.find(s => String(s.id) === String(id));
     if (!student) {
@@ -1066,7 +1049,7 @@ app.post('/api/students/:id/reset-vote', asyncRoute(async (req, res) => {
 
   res.json({
     success: true,
-    isServerless: IS_SERVERLESS_MEMORY,
+    isServerless: FALLBACK_SERVERLESS,
     deletedCount: deleted,
     message: deleted > 0
       ? `Hak suara siswa "${student.name}" (${student.className}) berhasil direset. Siswa ini sekarang dapat memilih kembali.`
@@ -1088,8 +1071,7 @@ app.post('/api/seed-sample-votes', asyncRoute(async (req, res) => {
     'Mita Anggraini', 'Naufal Izzudin', 'Oki Setiawan', 'Putri Mayangsari'
   ];
 
-  if (isSupabaseActive()) {
-    await ensureSeeded(db);
+  if (await canUseSupabase(db)) {
     const cands = await sbGetCandidates(null);
     const osisList = cands.osis;
     const mpkList = cands.mpk || [];
@@ -1141,7 +1123,7 @@ app.post('/api/seed-sample-votes', asyncRoute(async (req, res) => {
   });
 
   saveData(db);
-  res.json({ success: true, isServerless: IS_SERVERLESS_MEMORY, votes: db.votes, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
+  res.json({ success: true, isServerless: FALLBACK_SERVERLESS, votes: db.votes, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
 }));
 
 function verifyExportPin(req, res, activeSettings = db.settings) {
@@ -1158,7 +1140,7 @@ function verifyExportPin(req, res, activeSettings = db.settings) {
 }
 
 async function handleExportExcel(req, res) {
-  const activeDb = isSupabaseActive() ? await sbLoadFullState(db, { includeStudents: true }) : db;
+  const activeDb = (await canUseSupabase(db)) ? await sbLoadFullState(db, { includeStudents: true }) : db;
   if (!verifyExportPin(req, res, activeDb.settings)) return;
   try {
     const buffer = generateExcelBuffer(activeDb.votes, activeDb);
@@ -1173,7 +1155,7 @@ async function handleExportExcel(req, res) {
 }
 
 async function handleExportWord(req, res) {
-  const activeDb = isSupabaseActive() ? await sbLoadFullState(db, { includeStudents: true }) : db;
+  const activeDb = (await canUseSupabase(db)) ? await sbLoadFullState(db, { includeStudents: true }) : db;
   if (!verifyExportPin(req, res, activeDb.settings)) return;
   try {
     const buffer = await generateWordBuffer(activeDb.votes, activeDb);
