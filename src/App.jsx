@@ -288,7 +288,7 @@ export default function App() {
         // Update hasVoted flags in memory in O(N) without re-downloading 1,789 student rows
         const votedSet = new Set([
           ...effectiveVotes.map(v => makeVoterKey(v.voterName, v.voterClass)),
-          ...readLocalVotedKeys()
+          ...(serverlessMode ? readLocalVotedKeys() : [])
         ]);
         setStudents(prev => prev.map(s => {
           const nextVoted = votedSet.has(makeVoterKey(s.name, s.className));
@@ -351,7 +351,9 @@ export default function App() {
     });
 
     const recordVoteLocally = (voteObj, serverlessFlag) => {
-      markLocalVoterDone(activeVoter.name, activeVoter.className);
+      if (serverlessFlag) {
+        markLocalVoterDone(activeVoter.name, activeVoter.className);
+      }
       setVotes(prev => {
         const nextVotes = mergeUniqueVotes(prev, [voteObj]);
         if (serverlessFlag) {
@@ -633,7 +635,7 @@ export default function App() {
             settings={settings}
             students={students}
             votes={votes}
-            localVotedKeys={localVotedKeys}
+            localVotedKeys={isServerless ? localVotedKeys : []}
           />
         )}
 
@@ -670,7 +672,7 @@ export default function App() {
             stats={stats}
             votes={votes}
             students={students}
-            localVotedKeys={localVotedKeys}
+            localVotedKeys={isServerless ? localVotedKeys : []}
             onUpdateSettings={handleUpdateSettings}
             onAddCandidate={handleAddCandidate}
             onUpdateCandidate={handleUpdateCandidate}

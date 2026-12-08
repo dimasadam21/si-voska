@@ -752,7 +752,7 @@ app.post('/api/upload-photo', upload.single('photo'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: 'Tidak ada file yang diunggah' });
   }
-  if (IS_VERCEL && req.file.buffer) {
+  if ((IS_VERCEL || isSupabaseActive()) && req.file.buffer) {
     try {
       const { default: sharp } = await import('sharp');
       const resized = await sharp(req.file.buffer)
@@ -791,42 +791,92 @@ function buildCandidateStats(list, votes, idField) {
 }
 
 // GET Live Stats
-app.get('/api/stats', (req, res) => {
-  const totalVotes = db.votes.length;
-  const totalDpt = db.settings.totalDpt || 1789;
+app.get('/api/stats', asyncRoute(async (req, res) => {
+  let activeSettings = db.settings;
+  let activeOsis = db.candidates;
+  let activeMpk = db.mpkCandidates;
+  let activeVotes = db.votes;
+
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const [sbSettings, sbCands, sbVotes] = await Promise.all([
+      sbGetSettings(db.settings),
+      sbGetCandidates(null),
+      sbGetVotes()
+    ]);
+    activeSettings = sbSettings;
+    activeOsis = sbCands.osis;
+    activeMpk = sbCands.mpk;
+    activeVotes = sbVotes;
+  }
+
+  const totalVotes = activeVotes.length;
+  const totalDpt = activeSettings.totalDpt || 1789;
   const totalAbstain = Math.max(0, totalDpt - totalVotes);
   const turnoutPercentage = totalDpt > 0 ? ((totalVotes / totalDpt) * 100).toFixed(1) : 0;
 
-  const candidateStats = buildCandidateStats(db.candidates, db.votes, 'candidateId');
-  const mpkCandidateStats = buildCandidateStats(db.mpkCandidates, db.votes, 'mpkCandidateId');
+  const candidateStats = buildCandidateStats(activeOsis, activeVotes, 'candidateId');
+  const mpkCandidateStats = buildCandidateStats(activeMpk, activeVotes, 'mpkCandidateId');
 
   res.json({
     success: true,
-    isServerless: IS_VERCEL,
+    isServerless: IS_SERVERLESS_MEMORY,
     totalDpt,
     totalVotes,
     totalAbstain,
     turnoutPercentage: parseFloat(turnoutPercentage),
-    votingOpen: db.settings.votingOpen,
+    votingOpen: activeSettings.votingOpen,
     candidateStats,
     mpkCandidateStats,
-    lastVote: db.votes.length > 0 ? db.votes[db.votes.length - 1] : null
+    lastVote: activeVotes.length > 0 ? activeVotes[activeVotes.length - 1] : null
   });
-});
+}));
 
 // GET All Votes (for Admin and Export)
-app.get('/api/votes', (req, res) => {
+app.get('/api/votes', asyncRoute(async (req, res) => {
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const votesList = await sbGetVotes();
+    return res.json({
+      success: true,
+      isServerless: false,
+      total: votesList.length,
+      votes: votesList
+    });
+  }
   res.json({
     success: true,
-    isServerless: IS_VERCEL,
+    isServerless: IS_SERVERLESS_MEMORY,
     total: db.votes.length,
     votes: db.votes
   });
-});
+}));
 
 // POST Register a Vote
-app.post('/api/vote', (req, res) => {
-  if (!db.settings.votingOpen) {
+app.post('/api/vote', asyncRoute(async (req, res) => {
+  const useSb = isSupabaseActive();
+  let activeSettings = db.settings;
+  let activeStudents = db.students || [];
+  let activeVotes = db.votes || [];
+  let activeOsis = db.candidates || [];
+  let activeMpk = db.mpkCandidates || [];
+
+  if (useSb) {
+    await ensureSeeded(db);
+    const [sbSettings, sbCands, sbStuds, sbVotes] = await Promise.all([
+      sbGetSettings(db.settings),
+      sbGetCandidates(null),
+      sbGetStudents(),
+      sbGetVotes()
+    ]);
+    activeSettings = sbSettings;
+    activeOsis = sbCands.osis;
+    activeMpk = sbCands.mpk;
+    activeStudents = sbStuds;
+    activeVotes = sbVotes;
+  }
+
+  if (!activeSettings.votingOpen) {
     return res.status(403).json({ success: false, message: 'Sesi pemilihan sedang ditutup oleh panitia' });
   }
 
@@ -844,11 +894,11 @@ app.post('/api/vote', (req, res) => {
   const normClass = trimmedClass.toLowerCase();
 
   // 1. Validasi: Wajib terdaftar di DPT resmi (tidak bisa memilih jika tidak terdaftar)
-  let matchedStudent = (db.students || []).find(s =>
+  let matchedStudent = activeStudents.find(s =>
     s.name.trim().toLowerCase() === normName &&
     s.className.trim().toLowerCase() === normClass
   );
-  if (!matchedStudent && IS_VERCEL && req.body.studentSnapshot && String(req.body.studentSnapshot.id || '').startsWith('STD-')) {
+  if (!matchedStudent && IS_SERVERLESS_MEMORY && req.body.studentSnapshot && String(req.body.studentSnapshot.id || '').startsWith('STD-')) {
     const snapName = String(req.body.studentSnapshot.name || '').trim();
     const snapClass = String(req.body.studentSnapshot.className || '').trim();
     if (snapName.toLowerCase() === normName && snapClass.toLowerCase() === normClass) {
@@ -868,8 +918,8 @@ app.post('/api/vote', (req, res) => {
   }
 
   // 2. Validasi Default: Tiap pemilih HANYA BISA SEKALI MEMILIH (singleVoteOnly !== false)
-  if (db.settings.singleVoteOnly !== false) {
-    const alreadyVoted = (db.votes || []).some(v =>
+  if (activeSettings.singleVoteOnly !== false) {
+    const alreadyVoted = activeVotes.some(v =>
       v.voterName.trim().toLowerCase() === normName &&
       v.voterClass.trim().toLowerCase() === normClass
     );
@@ -883,8 +933,8 @@ app.post('/api/vote', (req, res) => {
   }
 
   const cid = parseInt(candidateId, 10);
-  let candidate = db.candidates.find(c => c.id === cid);
-  if (!candidate && IS_VERCEL && candidateSnapshot && parseInt(candidateSnapshot.id, 10) === cid && candidateSnapshot.name) {
+  let candidate = activeOsis.find(c => c.id === cid);
+  if (!candidate && IS_SERVERLESS_MEMORY && candidateSnapshot && parseInt(candidateSnapshot.id, 10) === cid && candidateSnapshot.name) {
     candidate = {
       id: cid,
       number: candidateSnapshot.number || String(cid).padStart(2, '0'),
@@ -899,8 +949,8 @@ app.post('/api/vote', (req, res) => {
   let mpkCandidate = null;
   if (mpkCandidateId !== undefined && mpkCandidateId !== null) {
     const mpkCid = parseInt(mpkCandidateId, 10);
-    mpkCandidate = (db.mpkCandidates || []).find(c => c.id === mpkCid);
-    if (!mpkCandidate && IS_VERCEL && mpkCandidateSnapshot && parseInt(mpkCandidateSnapshot.id, 10) === mpkCid && mpkCandidateSnapshot.name) {
+    mpkCandidate = activeMpk.find(c => c.id === mpkCid);
+    if (!mpkCandidate && IS_SERVERLESS_MEMORY && mpkCandidateSnapshot && parseInt(mpkCandidateSnapshot.id, 10) === mpkCid && mpkCandidateSnapshot.name) {
       mpkCandidate = {
         id: mpkCid,
         number: mpkCandidateSnapshot.number || String(mpkCid).padStart(2, '0'),
@@ -911,7 +961,7 @@ app.post('/api/vote', (req, res) => {
     if (!mpkCandidate) {
       return res.status(400).json({ success: false, message: 'Kandidat Ketua MPK yang dipilih tidak valid' });
     }
-  } else if ((db.mpkCandidates || []).length > 0) {
+  } else if (activeMpk.length > 0) {
     return res.status(400).json({ success: false, message: 'Silakan pilih Calon Ketua MPK terlebih dahulu' });
   }
 
@@ -933,34 +983,67 @@ app.post('/api/vote', (req, res) => {
     } : {})
   };
 
-  db.votes.push(newVote);
-  saveData(db);
+  if (useSb) {
+    await sbInsertVote(newVote);
+  } else {
+    db.votes.push(newVote);
+    saveData(db);
+  }
 
   res.json({
     success: true,
-    isServerless: IS_VERCEL,
+    isServerless: IS_SERVERLESS_MEMORY,
     message: 'Suara Anda berhasil dicatat secara sah!',
-    quote: db.settings.quote,
+    quote: activeSettings.quote,
     voteId: newVote.id,
     vote: newVote
   });
-});
+}));
 
 // POST Reset Votes (Requires Admin PIN)
-app.post('/api/reset-votes', (req, res) => {
+app.post('/api/reset-votes', asyncRoute(async (req, res) => {
   const { pin } = req.body;
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const settings = await sbGetSettings(db.settings);
+    if (String(pin || '').trim() !== String(settings.adminPin || 'qulyani').trim()) {
+      return res.status(401).json({ success: false, message: 'PIN Admin salah, reset dibatalkan' });
+    }
+    await sbClearAllVotes();
+    return res.json({ success: true, isServerless: false, message: 'Seluruh data suara berhasil direset' });
+  }
+
   if (pin !== db.settings.adminPin) {
     return res.status(401).json({ success: false, message: 'PIN Admin salah, reset dibatalkan' });
   }
 
   db.votes = [];
   saveData(db);
-  res.json({ success: true, isServerless: IS_VERCEL, message: 'Seluruh data suara berhasil direset' });
-});
+  res.json({ success: true, isServerless: IS_SERVERLESS_MEMORY, message: 'Seluruh data suara berhasil direset' });
+}));
 
 // POST Reset Vote for Single Student (Allow individual student to vote again)
-app.post('/api/students/:id/reset-vote', (req, res) => {
+app.post('/api/students/:id/reset-vote', asyncRoute(async (req, res) => {
   const { id } = req.params;
+
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const studentsList = await sbGetStudents();
+    const student = studentsList.find(s => String(s.id) === String(id));
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
+    }
+    const deleted = await sbDeleteStudentVotes(student);
+    return res.json({
+      success: true,
+      isServerless: false,
+      deletedCount: deleted,
+      message: deleted > 0
+        ? `Hak suara siswa "${student.name}" (${student.className}) berhasil direset. Siswa ini sekarang dapat memilih kembali.`
+        : `Siswa "${student.name}" belum tercatat memilih.`
+    });
+  }
+
   const student = (db.students || []).find(s => String(s.id) === String(id));
   if (!student) {
     return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
@@ -983,16 +1066,16 @@ app.post('/api/students/:id/reset-vote', (req, res) => {
 
   res.json({
     success: true,
-    isServerless: IS_VERCEL,
+    isServerless: IS_SERVERLESS_MEMORY,
     deletedCount: deleted,
     message: deleted > 0
       ? `Hak suara siswa "${student.name}" (${student.className}) berhasil direset. Siswa ini sekarang dapat memilih kembali.`
       : `Siswa "${student.name}" belum tercatat memilih.`
   });
-});
+}));
 
 // POST Add Sample Data (for demonstration / testing)
-app.post('/api/seed-sample-votes', (req, res) => {
+app.post('/api/seed-sample-votes', asyncRoute(async (req, res) => {
   const sampleClasses = [
     'X RPL 1', 'X RPL 2', 'XI RPL 1', 'XI RPL 2', 'XII RPL 1',
     'X TKJ 1', 'X TKJ 2', 'XI TKJ 1', 'XI TKJ 2', 'XII TKJ 1',
@@ -1004,6 +1087,36 @@ app.post('/api/seed-sample-votes', (req, res) => {
     'Indah Permatasari', 'Joko Nugroho', 'Kartika Sari', 'Lukman Hakim',
     'Mita Anggraini', 'Naufal Izzudin', 'Oki Setiawan', 'Putri Mayangsari'
   ];
+
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const cands = await sbGetCandidates(null);
+    const osisList = cands.osis;
+    const mpkList = cands.mpk || [];
+    const batch = sampleNames.map((name, i) => {
+      const candidate = osisList[i % osisList.length];
+      const mpkCandidate = mpkList.length > 0 ? mpkList[i % mpkList.length] : null;
+      return {
+        id: `SKN-SAMPLE-${Date.now()}-${i}`,
+        timestamp: new Date(Date.now() - (sampleNames.length - i) * 60000).toISOString(),
+        voterName: name,
+        voterClass: sampleClasses[i % sampleClasses.length],
+        candidateId: candidate.id,
+        candidateNumber: candidate.number,
+        candidateName: candidate.name,
+        candidateClass: candidate.className,
+        ...(mpkCandidate ? {
+          mpkCandidateId: mpkCandidate.id,
+          mpkCandidateNumber: mpkCandidate.number,
+          mpkCandidateName: mpkCandidate.name,
+          mpkCandidateClass: mpkCandidate.className
+        } : {})
+      };
+    });
+    await sbInsertVotesBatch(batch);
+    const allVotes = await sbGetVotes();
+    return res.json({ success: true, isServerless: false, votes: allVotes, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
+  }
 
   sampleNames.forEach((name, i) => {
     const candidate = db.candidates[i % db.candidates.length];
@@ -1028,12 +1141,12 @@ app.post('/api/seed-sample-votes', (req, res) => {
   });
 
   saveData(db);
-  res.json({ success: true, isServerless: IS_VERCEL, votes: db.votes, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
-});
+  res.json({ success: true, isServerless: IS_SERVERLESS_MEMORY, votes: db.votes, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
+}));
 
-function verifyExportPin(req, res) {
+function verifyExportPin(req, res, activeSettings = db.settings) {
   const providedPin = String(req.body?.pin ?? req.query?.pin ?? '').trim();
-  const expectedPin = String(db.settings.adminPin || 'qulyani').trim();
+  const expectedPin = String(activeSettings.adminPin || 'qulyani').trim();
   if (!providedPin || providedPin !== expectedPin) {
     res.status(401).json({
       success: false,
@@ -1045,9 +1158,10 @@ function verifyExportPin(req, res) {
 }
 
 async function handleExportExcel(req, res) {
-  if (!verifyExportPin(req, res)) return;
+  const activeDb = isSupabaseActive() ? await sbLoadFullState(db, { includeStudents: true }) : db;
+  if (!verifyExportPin(req, res, activeDb.settings)) return;
   try {
-    const buffer = generateExcelBuffer(db.votes, db);
+    const buffer = generateExcelBuffer(activeDb.votes, activeDb);
     const filename = `Laporan_Hasil_Pemilih_SiVoska_SMKN1Magelang_${new Date().toISOString().slice(0, 10)}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -1059,9 +1173,10 @@ async function handleExportExcel(req, res) {
 }
 
 async function handleExportWord(req, res) {
-  if (!verifyExportPin(req, res)) return;
+  const activeDb = isSupabaseActive() ? await sbLoadFullState(db, { includeStudents: true }) : db;
+  if (!verifyExportPin(req, res, activeDb.settings)) return;
   try {
-    const buffer = await generateWordBuffer(db.votes, db);
+    const buffer = await generateWordBuffer(activeDb.votes, activeDb);
     const filename = `Berita_Acara_Hasil_Pemilos_SMKN1Magelang_${new Date().toISOString().slice(0, 10)}.docx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -1073,10 +1188,16 @@ async function handleExportWord(req, res) {
 }
 
 // Protected Export Excel & Word (Requires Admin Password / PIN)
-app.get('/api/export/excel', handleExportExcel);
-app.post('/api/export/excel', handleExportExcel);
-app.get('/api/export/word', handleExportWord);
-app.post('/api/export/word', handleExportWord);
+app.get('/api/export/excel', asyncRoute(handleExportExcel));
+app.post('/api/export/excel', asyncRoute(handleExportExcel));
+app.get('/api/export/word', asyncRoute(handleExportWord));
+app.post('/api/export/word', asyncRoute(handleExportWord));
+
+app.use((err, req, res, next) => {
+  console.error('API Error:', err);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ success: false, message: err?.message || 'Terjadi kesalahan pada server database' });
+});
 
 // Serve production built frontend if dist exists (non-Vercel local/VPS mode)
 if (!IS_VERCEL) {
