@@ -1129,172 +1129,336 @@ export default function AdminModal({
             </div>
 
             {/* Tab Body */}
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className={`flex-1 ${
+              activeTab === 'quickcount'
+                ? 'min-h-0 flex flex-col overflow-hidden p-3 sm:p-4 lg:p-5'
+                : 'overflow-y-auto p-6'
+            }`}>
 
-              {/* ================= TAB 1: QUICK COUNT & HASIL ================= */}
+              {/* ================= TAB 1: LIVE REPORT PEMILIH REAL-TIME (LUAS & DETAIL) ================= */}
               {activeTab === 'quickcount' && (
-                <div className="space-y-6">
+                <div className="flex-1 min-h-0 flex flex-col gap-3">
 
-                  {/* Top 4 Metric Cards */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4">
-                      <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+                  {/* Top 4 Compact Metric Cards + Live Participation Progress */}
+                  <div className="flex-shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                    <div className="bg-slate-900/85 border border-slate-700/80 rounded-2xl px-3.5 py-2.5">
+                      <div className="flex items-center justify-between text-slate-400 text-[11px] mb-0.5">
                         <span>Total DPT Terdaftar</span>
-                        <Users className="w-4 h-4 text-sky-400" />
+                        <Users className="w-3.5 h-3.5 text-sky-400" />
                       </div>
-                      <div className="text-2xl font-black text-white font-mono">
-                        {stats.totalDpt.toLocaleString('id-ID')}
-                      </div>
-                      <div className="text-[11px] text-slate-400 mt-1">
-                        Siswa SMKN 1 Magelang
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="text-xl sm:text-2xl font-black text-white font-mono">
+                          {stats.totalDpt.toLocaleString('id-ID')}
+                        </div>
+                        <span className="text-[10px] text-slate-400 truncate">SMKN 1 Magelang</span>
                       </div>
                     </div>
 
-                    <div className="bg-slate-900/80 border border-emerald-500/40 rounded-2xl p-4">
-                      <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+                    <div className="bg-slate-900/85 border border-emerald-500/40 rounded-2xl px-3.5 py-2.5">
+                      <div className="flex items-center justify-between text-slate-400 text-[11px] mb-0.5">
                         <span>Suara Masuk (Sah)</span>
-                        <CheckCircle className="w-4 h-4 text-emerald-400" />
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
                       </div>
-                      <div className="text-2xl font-black text-emerald-400 font-mono">
-                        {stats.totalVotes.toLocaleString('id-ID')}
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="text-xl sm:text-2xl font-black text-emerald-400 font-mono">
+                          {stats.totalVotes.toLocaleString('id-ID')}
+                        </div>
+                        <span className="text-[11px] font-bold text-emerald-300">
+                          {stats.turnoutPercentage}% Partisipasi
+                        </span>
                       </div>
-                      <div className="text-[11px] text-emerald-300/80 mt-1">
-                        Partisipasi: {stats.turnoutPercentage}%
+                      <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+                        <div
+                          className="h-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-500"
+                          style={{ width: `${Math.min(100, Number(stats.turnoutPercentage) || 0)}%` }}
+                        />
                       </div>
                     </div>
 
-                    <div className="bg-slate-900/80 border border-amber-500/40 rounded-2xl p-4">
-                      <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+                    <div className="bg-slate-900/85 border border-amber-500/40 rounded-2xl px-3.5 py-2.5">
+                      <div className="flex items-center justify-between text-slate-400 text-[11px] mb-0.5">
                         <span>Belum / Tidak Memilih</span>
-                        <UserX className="w-4 h-4 text-amber-400" />
+                        <UserX className="w-3.5 h-3.5 text-amber-400" />
                       </div>
-                      <div className="text-2xl font-black text-amber-400 font-mono">
-                        {stats.totalAbstain.toLocaleString('id-ID')}
-                      </div>
-                      <div className="text-[11px] text-amber-300/80 mt-1">
-                        Sisa Pemilih Terdaftar
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="text-xl sm:text-2xl font-black text-amber-400 font-mono">
+                          {stats.totalAbstain.toLocaleString('id-ID')}
+                        </div>
+                        <span className="text-[10px] text-amber-300/80 truncate">Sisa DPT</span>
                       </div>
                     </div>
 
-                    <div className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4">
-                      <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-                        <span>Status Pemilihan</span>
-                        <Shield className="w-4 h-4 text-sky-400" />
+                    <div className="bg-slate-900/85 border border-slate-700/80 rounded-2xl px-3.5 py-2.5">
+                      <div className="flex items-center justify-between text-slate-400 text-[11px] mb-0.5">
+                        <span>Status & Waktu Real-Time</span>
+                        <Clock className="w-3.5 h-3.5 text-sky-400" />
                       </div>
-                      <div className="text-lg font-bold text-white mt-1">
-                        {stats.votingOpen ? (
-                          <span className="text-emerald-400">● Sesi Terbuka</span>
-                        ) : (
-                          <span className="text-rose-400">● Sesi Ditutup</span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-400 mt-1">
-                        E-Voting Real-time
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <div className="text-sm sm:text-base font-bold text-white">
+                          {stats.votingOpen ? (
+                            <span className="text-emerald-400">● Terbuka</span>
+                          ) : (
+                            <span className="text-rose-400">● Ditutup</span>
+                          )}
+                        </div>
+                        <span className="px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-700 font-mono text-xs font-bold text-amber-300">
+                          {liveClockFormatted} WIB
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* LIVE REPORT DPT TERBARU (PENGGANTI TAMPILAN PEROLEHAN SUARA LANGSUNG AGAR RAHASIA & ANTI-DOBEL) */}
-                  <div className="rounded-2xl bg-slate-900/85 border border-emerald-500/35 overflow-hidden shadow-lg">
-                    <div className="p-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-emerald-950/40 via-slate-900 to-slate-900">
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          <span className="relative flex h-2.5 w-2.5">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                          </span>
-                          <h4 className="text-sm font-black uppercase tracking-wider text-emerald-300">
-                            Live Report DPT yang Telah Memilih
-                          </h4>
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300">
-                            {votes.length} Terkonfirmasi
-                          </span>
+                  {/* LIVE REPORT DPT TERBARU (TAMPILAN LUAS, DETAIL, MULTI-KOLOM & REAL-TIME) */}
+                  <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-slate-900/90 border border-emerald-500/35 overflow-hidden shadow-xl">
+
+                    {/* Header & Real-Time Controls */}
+                    <div className="flex-shrink-0 px-4 py-3 border-b border-slate-800 bg-gradient-to-r from-emerald-950/45 via-slate-900 to-slate-900 space-y-2.5">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="relative flex h-2.5 w-2.5 flex-shrink-0">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                            </span>
+                            <h4 className="text-sm sm:text-base font-black uppercase tracking-wider text-emerald-300">
+                              Live Report Pemilih DPT (Real-Time Monitor)
+                            </h4>
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-bold text-emerald-300">
+                              {liveFeedVotes.length === votes.length
+                                ? `${votes.length} Terkonfirmasi`
+                                : `${liveFeedVotes.length} dari ${votes.length} Pemilih`}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/30 text-[10px] font-semibold text-sky-300">
+                              Auto-Sync 3 dtk
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 mt-1">
+                            Pantau nama, kelas, ID/NIS, dan waktu pemilih secara real-time untuk mencegah penyalahgunaan hak suara ganda. <strong className="text-amber-300">Pilihan kandidat dirahasiakan 🔒</strong> — buka{' '}
+                            <button type="button" onClick={() => { setIsLiveFullscreen(false); setActiveTab('results'); }} className="underline text-amber-300 hover:text-amber-200 font-bold">
+                              Hasil Perolehan Suara
+                            </button>{' '}
+                            untuk rekap suara.
+                          </p>
                         </div>
-                        <p className="text-[11px] text-slate-400 mt-1">
-                          Menampilkan nama & kelas DPT yang baru selesai memilih secara real-time untuk mencegah penyalahgunaan hak suara ganda. <strong className="text-amber-300">Pilihan kandidat dirahasiakan</strong> — gunakan menu <button type="button" onClick={() => setActiveTab('results')} className="underline text-amber-300 hover:text-amber-200 font-bold">Hasil Perolehan Suara 🔒</button> dengan password admin untuk melihat perolehan suara.
-                        </p>
+
+                        <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={onRefreshData}
+                            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-emerald-300 text-xs font-bold flex items-center space-x-1.5 transition-colors"
+                            title="Ambil data pemilih terbaru sekarang"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>Segarkan</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setIsLiveFullscreen(prev => !prev)}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center space-x-1.5 transition-colors"
+                            title={isLiveFullscreen ? 'Keluar dari Mode Layar Penuh' : 'Perluas Live Report ke Layar Penuh'}
+                          >
+                            {isLiveFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                            <span>{isLiveFullscreen ? 'Perkecil' : 'Layar Penuh'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => { setIsLiveFullscreen(false); setActiveTab('results'); }}
+                            className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center space-x-1.5 transition-all whitespace-nowrap"
+                            title="Buka Menu Hasil Perolehan Suara (Memerlukan Password Admin)"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Lihat Hasil Suara</span>
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <div className="relative w-48 sm:w-56">
-                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="text"
-                            placeholder="Cari nama / kelas..."
-                            value={liveFeedSearch}
-                            onChange={(e) => setLiveFeedSearch(e.target.value)}
-                            className="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
-                          />
+                      {/* Search & Class Filter Bar + Latest Voter Spotlight */}
+                      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2 flex-1">
+                          <div className="relative flex-1 min-w-[200px] max-w-md">
+                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              placeholder="Cari nama pemilih, kelas, ID DPT, atau NIS..."
+                              value={liveFeedSearch}
+                              onChange={(e) => setLiveFeedSearch(e.target.value)}
+                              className="w-full pl-8 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                            />
+                          </div>
+
+                          <select
+                            value={liveFeedClassFilter}
+                            onChange={(e) => setLiveFeedClassFilter(e.target.value)}
+                            className="px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-emerald-400"
+                          >
+                            <option value="ALL">Semua Kelas & Kategori</option>
+                            <option value="LEVEL_X">Semua Kelas X</option>
+                            <option value="LEVEL_XI">Semua Kelas XI</option>
+                            <option value="LEVEL_XII">Semua Kelas XII</option>
+                            <option value="GURU_STAFF">Guru / Staff / Karyawan</option>
+                            {liveFeedClassOptions.map(cls => (
+                              <option key={cls} value={cls}>{cls}</option>
+                            ))}
+                          </select>
+
+                          {(liveFeedSearch || liveFeedClassFilter !== 'ALL') && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLiveFeedSearch('');
+                                setLiveFeedClassFilter('ALL');
+                              }}
+                              className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 font-semibold"
+                            >
+                              Reset Filter
+                            </button>
+                          )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('results')}
-                          className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center space-x-1.5 transition-all whitespace-nowrap"
-                          title="Buka Menu Hasil Perolehan Suara (Memerlukan Password Admin)"
-                        >
-                          <Lock className="w-3.5 h-3.5" />
-                          <span>Lihat Hasil Suara</span>
-                        </button>
+
+                        {latestVoteEntry && (
+                          <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs min-w-0">
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-500 text-slate-950 font-black text-[10px] uppercase tracking-wider flex-shrink-0">
+                              Terbaru #{latestVoteEntry._seqNumber}
+                            </span>
+                            <span className="font-bold text-white truncate max-w-[180px] sm:max-w-[240px]">
+                              {latestVoteEntry.voterName}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold text-[10px] flex-shrink-0">
+                              {latestVoteEntry.voterClass}
+                            </span>
+                            <span className="text-[11px] font-mono text-emerald-300 flex-shrink-0 hidden sm:inline">
+                              {formatRelativeVoteAge(latestVoteEntry.timestamp)}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    <div className="max-h-[42vh] overflow-y-auto divide-y divide-slate-800/70">
+                    {/* Spacious Multi-Column Live Table */}
+                    <div className="flex-1 min-h-0 overflow-auto">
                       {liveFeedVotes.length === 0 ? (
-                        <div className="py-10 px-4 text-center text-slate-400 text-xs space-y-1.5">
-                          <Activity className="w-7 h-7 text-slate-600 mx-auto" />
-                          <p className="font-semibold text-slate-300">
-                            {votes.length === 0 ? 'Belum ada pemilih DPT yang masuk.' : 'Tidak ada pemilih yang cocok dengan pencarian.'}
+                        <div className="h-full min-h-[240px] flex flex-col items-center justify-center py-12 px-4 text-center text-slate-400 text-xs space-y-2">
+                          <Activity className="w-9 h-9 text-slate-600" />
+                          <p className="font-semibold text-sm text-slate-300">
+                            {votes.length === 0 ? 'Belum ada pemilih DPT yang masuk.' : 'Tidak ada pemilih yang cocok dengan pencarian / filter kelas.'}
                           </p>
-                          <p className="text-[11px] text-slate-500">
-                            Setiap siswa yang selesai memilih akan langsung muncul di daftar ini secara real-time tanpa menampilkan pilihannya.
+                          <p className="text-xs text-slate-500 max-w-md">
+                            Setiap pemilih yang selesai menggunakan hak suara akan langsung tampil detailnya di monitor ini secara real-time tanpa menampilkan pilihannya.
                           </p>
                         </div>
                       ) : (
-                        liveFeedVotes.map((v, idx) => {
-                          const ageMs = Date.now() - Date.parse(v.timestamp || '');
-                          const isVeryRecent = idx === 0 || (!Number.isNaN(ageMs) && ageMs < 180000);
-                          return (
-                            <div
-                              key={v.id || idx}
-                              className={`px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
-                                isVeryRecent ? 'bg-emerald-950/25' : 'hover:bg-slate-800/35'
-                              }`}
-                            >
-                              <div className="flex items-center space-x-3 min-w-0 flex-1">
-                                <div className={`w-8 h-8 rounded-xl border flex items-center justify-center flex-shrink-0 ${
-                                  isVeryRecent
-                                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
-                                    : 'bg-slate-800 border-slate-700 text-emerald-400'
-                                }`}>
-                                  <UserCheck className="w-4 h-4" />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center flex-wrap gap-2">
-                                    <span className="font-bold text-white text-xs sm:text-sm truncate">
-                                      {v.voterName}
-                                    </span>
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                        <table className="w-full text-left border-collapse">
+                          <thead className="sticky top-0 z-10 bg-slate-950/95 backdrop-blur-sm border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                            <tr>
+                              <th className="py-2.5 px-3 sm:px-4 w-16">Urut</th>
+                              <th className="py-2.5 px-3 sm:px-4">Nama Pemilih</th>
+                              <th className="py-2.5 px-3 sm:px-4 hidden md:table-cell">ID DPT / NIS</th>
+                              <th className="py-2.5 px-3 sm:px-4">Kelas / Jabatan</th>
+                              <th className="py-2.5 px-3 sm:px-4">Waktu Memilih</th>
+                              <th className="py-2.5 px-3 sm:px-4 text-right">Status & Kerahasiaan</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/70 text-xs sm:text-sm">
+                            {liveFeedVotes.map((v, idx) => {
+                              const stu = studentIdentityMap.get(
+                                `${String(v.voterName || '').trim().toLowerCase()}__${String(v.voterClass || '').trim().toLowerCase()}`
+                              );
+                              const idOrNis = stu?.nis
+                                ? `NIS ${stu.nis}`
+                                : (stu?.id || v.studentId || '-');
+                              const tsMs = Date.parse(v.timestamp || '');
+                              const ageMs = Number.isNaN(tsMs) ? Infinity : (liveNowMs - tsMs);
+                              const isTopNewest = v._seqNumber === latestVoteEntry?._seqNumber;
+                              const isRecent = isTopNewest || ageMs < 180000;
+                              const timeFormatted = Number.isNaN(tsMs)
+                                ? '-'
+                                : new Date(tsMs).toLocaleTimeString('id-ID', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  second: '2-digit'
+                                });
+                              const dateFormatted = Number.isNaN(tsMs)
+                                ? ''
+                                : new Date(tsMs).toLocaleDateString('id-ID', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric'
+                                });
+
+                              return (
+                                <tr
+                                  key={v.id || idx}
+                                  className={`transition-colors ${
+                                    isTopNewest
+                                      ? 'bg-emerald-950/35 hover:bg-emerald-950/45'
+                                      : isRecent
+                                        ? 'bg-emerald-950/15 hover:bg-slate-800/45'
+                                        : 'hover:bg-slate-800/40'
+                                  }`}
+                                >
+                                  <td className="py-3 px-3 sm:px-4 font-mono text-xs font-bold text-slate-400">
+                                    #{v._seqNumber}
+                                  </td>
+                                  <td className="py-3 px-3 sm:px-4">
+                                    <div className="flex items-center gap-2.5">
+                                      <div className={`w-8 h-8 rounded-xl border flex items-center justify-center flex-shrink-0 ${
+                                        isRecent
+                                          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                                          : 'bg-slate-800 border-slate-700 text-emerald-400'
+                                      }`}>
+                                        <UserCheck className="w-4 h-4" />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <div className="flex items-center flex-wrap gap-1.5">
+                                          <span className="font-bold text-white text-xs sm:text-sm">
+                                            {v.voterName}
+                                          </span>
+                                          {isTopNewest && (
+                                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500 text-slate-950">
+                                              Baru Saja Memilih
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="text-[11px] text-slate-400 md:hidden mt-0.5">
+                                          {idOrNis}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-3 sm:px-4 hidden md:table-cell font-mono text-xs text-slate-300">
+                                    {idOrNis}
+                                  </td>
+                                  <td className="py-3 px-3 sm:px-4">
+                                    <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-200 border border-sky-500/35 whitespace-nowrap">
                                       {v.voterClass}
                                     </span>
-                                    {idx === 0 && (
-                                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500 text-slate-950">
-                                        Baru Saja Memilih
+                                  </td>
+                                  <td className="py-3 px-3 sm:px-4">
+                                    <div className="font-mono font-bold text-xs sm:text-sm text-slate-100 whitespace-nowrap">
+                                      {timeFormatted} WIB
+                                    </div>
+                                    <div className="text-[11px] text-slate-400 whitespace-nowrap">
+                                      {dateFormatted} • <span className={isRecent ? 'text-emerald-300 font-semibold' : ''}>{formatRelativeVoteAge(v.timestamp)}</span>
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-3 sm:px-4 text-right">
+                                    <div className="inline-flex flex-col items-end gap-0.5">
+                                      <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold whitespace-nowrap">
+                                        <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
+                                        <span>Telah Memilih</span>
                                       </span>
-                                    )}
-                                  </div>
-                                  <p className="text-[11px] text-slate-400 mt-0.5">
-                                    Waktu: {new Date(v.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} WIB • Pilihan dirahasiakan 🔒
-                                  </p>
-                                </div>
-                              </div>
-
-                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex-shrink-0">
-                                <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
-                                <span>Telah Memilih</span>
-                              </span>
-                            </div>
-                          );
-                        })
+                                      <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                                        Pilihan dirahasiakan 🔒
+                                      </span>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       )}
                     </div>
                   </div>
