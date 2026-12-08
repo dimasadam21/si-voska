@@ -1,6 +1,6 @@
 /**
- * Shared helpers for candidate portrait cropping, zooming, Sony Alpha AI enhancement,
- * and proportional display framing.
+ * Shared helpers for candidate portrait cropping, zooming, Sony Alpha AI super-resolution
+ * enhancement (progressive upscaling + dual-scale edge clarity), and proportional display framing.
  */
 
 export function isVectorAvatar(photo) {
@@ -12,8 +12,8 @@ export function isPreCroppedPhoto(photo) {
 }
 
 /**
- * Returns responsive Tailwind classes so uploaded candidate photos fill their container
- * proportionally with automatic portrait zoom/crop when not already manually cropped.
+ * Returns responsive Tailwind classes so uploaded candidate photos fill their full-width container
+ * cleanly with balanced portrait zoom when not already manually cropped.
  */
 export function getCandidatePhotoImgClass(photo, extraHoverClass = '') {
   if (isVectorAvatar(photo)) {
@@ -22,7 +22,7 @@ export function getCandidatePhotoImgClass(photo, extraHoverClass = '') {
   if (isPreCroppedPhoto(photo)) {
     return `w-full h-full object-cover object-center ${extraHoverClass}`.trim();
   }
-  return `w-full h-full object-cover object-[50%_20%] scale-[1.28] origin-[50%_24%] ${extraHoverClass}`.trim();
+  return `w-full h-full object-cover object-[50%_18%] scale-[1.18] origin-[50%_22%] ${extraHoverClass}`.trim();
 }
 
 export function markCroppedUrl(url) {
@@ -35,16 +35,16 @@ function clampByte(v) {
 }
 
 /**
- * Applies a Sony Alpha G-Master style portrait enhancement pass on Canvas ImageData:
+ * Applies a Sony Alpha G-Master style portrait super-clarity enhancement pass on Canvas ImageData:
  * - Center-weighted auto white balance & shadow/highlight DR recovery (DRO-style LUT)
- * - Skin-safe noise softening on low-gradient areas
- * - Luminance-only detail sharpening for eyes, eyebrows, badges, and hair
- * - Natural vibrance & subtle center-weighted portrait depth vignette
+ * - Natural vibrance & subtle center-weighted portrait depth focus
+ * - Dual-radius multi-scale luminance detail reconstruction (3x3 micro-detail + 5x5 local clarity)
+ *   that sharpens eyes, hair, and uniform badges cleanly while smoothing low-gradient noise on skin.
  */
 export function applySonyAlphaEnhancement(imageData, mode = 'natural') {
   const { data, width, height } = imageData;
   const totalPixels = width * height;
-  const strength = mode === 'pro' ? 1.25 : 0.95;
+  const strength = mode === 'pro' ? 1.3 : 1.0;
 
   // 1. Sample center subject region (x: 20%..80%, y: 12%..85%) for color/exposure metering
   let sumR = 0;
@@ -81,13 +81,13 @@ export function applySonyAlphaEnhancement(imageData, mode = 'natural') {
   const avgB = sumB / sampleCount;
   const avgGray = (avgR + avgG + avgB) / 3;
 
-  // Gentle color-cast correction (keeps natural warm Indonesian skin tone intact)
+  // Gentle color-cast correction preserving warm Indonesian skin tones
   const wbStrength = 0.28 * Math.min(1.15, strength);
   const wbGainR = 1 + (Math.min(1.18, Math.max(0.85, avgGray / Math.max(1, avgR))) - 1) * wbStrength;
   const wbGainG = 1 + (Math.min(1.15, Math.max(0.88, avgGray / Math.max(1, avgG))) - 1) * wbStrength;
   const wbGainB = 1 + (Math.min(1.22, Math.max(0.85, avgGray / Math.max(1, avgB))) - 1) * wbStrength;
 
-  // Compute 2nd & 98th luminance percentiles for clean tonal contrast
+  // Compute 2nd & 98.5th luminance percentiles for clean tonal contrast
   let cum = 0;
   let pLow = 0;
   let pHigh = 255;
@@ -102,7 +102,6 @@ export function applySonyAlphaEnhancement(imageData, mode = 'natural') {
   const whiteCeil = Math.max(228, pHigh + (255 - pHigh) * 0.45);
   const span = Math.max(150, whiteCeil - blackFloor);
 
-  // Measure center median brightness to lift backlit/underexposed face shadows
   const shadowLiftAmount = avgGray < 128 ? Math.min(0.18, ((128 - avgGray) / 128) * 0.22) : 0.04;
 
   // Build smooth DRO tonal S-curve + shadow lift LUT
@@ -111,11 +110,9 @@ export function applySonyAlphaEnhancement(imageData, mode = 'natural') {
     let n = (v - blackFloor) / span;
     if (n < 0) n = 0;
     if (n > 1) n = 1;
-    // Shadow recovery without blowing highlights
     n = n + shadowLiftAmount * Math.sin(Math.PI * Math.pow(n, 0.72)) * (1 - n * 0.65);
-    // Gentle Sony-style S-curve micro-contrast
     const sCurve = n * n * (3 - 2 * n);
-    n = n * (1 - 0.18 * strength) + sCurve * (0.18 * strength);
+    n = n * (1 - 0.18 * Math.min(1.2, strength)) + sCurve * (0.18 * Math.min(1.2, strength));
     toneLut[v] = clampByte(Math.round(n * 255));
   }
 
@@ -134,12 +131,10 @@ export function applySonyAlphaEnhancement(imageData, mode = 'natural') {
       const idx = rowOff + x;
       const p = idx * 4;
 
-      // White balance + DRO tone LUT
       let r = toneLut[clampByte(data[p] * wbGainR)];
       let g = toneLut[clampByte(data[p + 1] * wbGainG)];
       let b = toneLut[clampByte(data[p + 2] * wbGainB)];
 
-      // Smart vibrance (boosts muted colors more cleanly than already-rich skin/uniform)
       const maxC = Math.max(r, g, b);
       const minC = Math.min(r, g, b);
       const avgC = (r + g + b) / 3;
@@ -149,10 +144,9 @@ export function applySonyAlphaEnhancement(imageData, mode = 'natural') {
       g = clampByte(avgC + (g - avgC) * vibBoost);
       b = clampByte(avgC + (b - avgC) * vibBoost);
 
-      // Gentle Sony GM lens portrait focus vignette (+2.5% center clarity, -6.5% corners)
       const dx = x - focusCenterX;
       const normDist = (dx * dx + dySq) / maxDistSq;
-      const vignette = 1.025 - normDist * 0.09;
+      const vignette = 1.025 - normDist * 0.085;
       r = clampByte(r * vignette);
       g = clampByte(g * vignette);
       b = clampByte(b * vignette);
@@ -164,38 +158,56 @@ export function applySonyAlphaEnhancement(imageData, mode = 'natural') {
     }
   }
 
-  // 3. Edge-Aware Unsharp Mask & Skin-Safe Denoising on Luminance
-  const sharpBoost = 0.58 * strength;
-  const skinSmoothAmt = 0.18;
-  for (let y = 1; y < height - 1; y++) {
+  // 3. Dual-Scale Multi-Radius Clarity & De-Blur Reconstruction
+  const fineBoost = 0.68 * strength;
+  const clarityBoost = 0.22 * strength;
+  const skinSmoothAmt = 0.20;
+  for (let y = 2; y < height - 2; y++) {
     const row = y * width;
-    for (let x = 1; x < width - 1; x++) {
+    for (let x = 2; x < width - 2; x++) {
       const idx = row + x;
-      const localAvg =
+      const centerL = lumaBuffer[idx];
+
+      // 3x3 Gaussian blur -> fine high-frequency detail
+      const avg3 =
         (lumaBuffer[idx - width - 1] +
           lumaBuffer[idx - width] * 2 +
           lumaBuffer[idx - width + 1] +
           lumaBuffer[idx - 1] * 2 +
-          lumaBuffer[idx] * 4 +
+          centerL * 4 +
           lumaBuffer[idx + 1] * 2 +
           lumaBuffer[idx + width - 1] +
           lumaBuffer[idx + width] * 2 +
           lumaBuffer[idx + width + 1]) /
         16;
 
-      const detail = lumaBuffer[idx] - localAvg;
-      const absD = Math.abs(detail);
+      // 5x5 Sparse blur -> local optical micro-contrast (clarity)
+      const avg5 =
+        (lumaBuffer[idx - width * 2] +
+          lumaBuffer[idx + width * 2] +
+          lumaBuffer[idx - 2] +
+          lumaBuffer[idx + 2] +
+          lumaBuffer[idx - width - 1] +
+          lumaBuffer[idx - width + 1] +
+          lumaBuffer[idx + width - 1] +
+          lumaBuffer[idx + width + 1] +
+          avg3 * 4) /
+        12;
+
+      const fineDetail = centerL - avg3;
+      const medDetail = centerL - avg5;
+      const absFine = Math.abs(fineDetail);
 
       let delta = 0;
-      if (absD < 4.5) {
-        // Soften tiny phone sensor grain / JPEG compression on smooth skin & background wall
-        delta = -detail * skinSmoothAmt;
-      } else if (absD < 52) {
-        // Sharpen crisp edges (eyes, brows, lips, blazer collar, OSIS pin, hair)
-        delta = detail * sharpBoost;
+      if (absFine < 3.6) {
+        // Softly denoise micro-grain on smooth skin/background while preserving subtle clarity
+        delta = -fineDetail * skinSmoothAmt + medDetail * (clarityBoost * 0.45);
+      } else if (absFine < 54) {
+        // Restore razor-sharp detail on eyes, brows, hair, and uniform badges
+        delta = fineDetail * fineBoost + Math.max(-28, Math.min(28, medDetail)) * clarityBoost;
       } else {
-        // Tame extreme high-contrast edges cleanly without white halos
-        delta = Math.sign(detail) * 52 * sharpBoost * 0.7;
+        // Soft-clamp high-contrast edges cleanly without harsh white halos
+        delta = Math.sign(fineDetail) * 54 * fineBoost * 0.65;
       }
 
       if (delta !== 0) {
@@ -223,16 +235,66 @@ function loadImageElement(src) {
 }
 
 /**
- * Renders cropped, zoomed, and optionally Sony Alpha AI enhanced portrait onto a crisp Canvas.
+ * Progressively upscales a cropped source region onto the target canvas in <=1.45x steps
+ * so zoomed low-res crops add pixels smoothly without blurry bilinear smearing.
+ */
+function drawProgressiveRegion(img, srcX, srcY, srcW, srcH, targetCanvas) {
+  const dstW = targetCanvas.width;
+  const dstH = targetCanvas.height;
+
+  if (srcW >= dstW * 0.85 || srcH >= dstH * 0.85) {
+    const ctx = targetCanvas.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, dstW, dstH);
+    ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, dstW, dstH);
+    return targetCanvas;
+  }
+
+  // First extract exact cropped region into staging canvas
+  let curCanvas = document.createElement('canvas');
+  curCanvas.width = Math.max(1, Math.round(srcW));
+  curCanvas.height = Math.max(1, Math.round(srcH));
+  let curCtx = curCanvas.getContext('2d');
+  curCtx.imageSmoothingEnabled = true;
+  curCtx.imageSmoothingQuality = 'high';
+  curCtx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, curCanvas.width, curCanvas.height);
+
+  // Step upscale by max ~1.4x per pass until reaching final target pixels
+  let safety = 0;
+  while ((curCanvas.width < dstW || curCanvas.height < dstH) && safety < 6) {
+    safety++;
+    const nextW = Math.min(dstW, Math.round(curCanvas.width * 1.4));
+    const nextH = Math.min(dstH, Math.round(curCanvas.height * 1.4));
+    const isFinal = nextW >= dstW && nextH >= dstH;
+    const stepCanvas = isFinal ? targetCanvas : document.createElement('canvas');
+    if (!isFinal) {
+      stepCanvas.width = nextW;
+      stepCanvas.height = nextH;
+    }
+    const stepCtx = stepCanvas.getContext('2d', { willReadFrequently: isFinal });
+    stepCtx.imageSmoothingEnabled = true;
+    stepCtx.imageSmoothingQuality = 'high';
+    stepCtx.drawImage(curCanvas, 0, 0, curCanvas.width, curCanvas.height, 0, 0, stepCanvas.width, stepCanvas.height);
+    curCanvas = stepCanvas;
+    if (isFinal) break;
+  }
+
+  return targetCanvas;
+}
+
+/**
+ * Renders cropped, zoomed, and AI super-resolution (1200x1500) portrait onto a crisp Canvas.
  */
 export async function renderCroppedPortraitBlob(
   imageSrc,
   {
-    zoom = 1.28,
+    zoom = 1.25,
     offsetX = 50,
     offsetY = 20,
-    outWidth = 800,
-    outHeight = 1000,
+    outWidth = 1200,
+    outHeight = 1500,
     aiEnhance = true,
     aiMode = 'natural'
   } = {}
@@ -241,11 +303,6 @@ export async function renderCroppedPortraitBlob(
   const canvas = document.createElement('canvas');
   canvas.width = outWidth;
   canvas.height = outHeight;
-  const ctx = canvas.getContext('2d', { willReadFrequently: aiEnhance });
-  if (!ctx) throw new Error('Canvas context unavailable');
-
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
 
   const baseScale = Math.max(outWidth / img.width, outHeight / img.height);
   const finalScale = baseScale * Math.max(1, Number(zoom) || 1);
@@ -257,19 +314,24 @@ export async function renderCroppedPortraitBlob(
   const drawX = -(maxShiftX * (Math.min(100, Math.max(0, Number(offsetX) || 0)) / 100));
   const drawY = -(maxShiftY * (Math.min(100, Math.max(0, Number(offsetY) || 0)) / 100));
 
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 0, outWidth, outHeight);
-  ctx.drawImage(img, drawX, drawY, drawW, drawH);
+  // Convert destination transform back to exact source rectangle for progressive super-res upscaling
+  const srcX = Math.max(0, -drawX / finalScale);
+  const srcY = Math.max(0, -drawY / finalScale);
+  const srcW = Math.min(img.width - srcX, outWidth / finalScale);
+  const srcH = Math.min(img.height - srcY, outHeight / finalScale);
+
+  drawProgressiveRegion(img, srcX, srcY, srcW, srcH, canvas);
 
   if (aiEnhance) {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const imgData = ctx.getImageData(0, 0, outWidth, outHeight);
     applySonyAlphaEnhancement(imgData, aiMode);
     ctx.putImageData(imgData, 0, 0);
   }
 
-  const webpDataUrl = canvas.toDataURL('image/webp', 0.92);
+  const webpDataUrl = canvas.toDataURL('image/webp', 0.90);
   const useWebp = webpDataUrl.startsWith('data:image/webp');
-  const dataUrl = useWebp ? webpDataUrl : canvas.toDataURL('image/jpeg', 0.92);
+  const dataUrl = useWebp ? webpDataUrl : canvas.toDataURL('image/jpeg', 0.90);
 
   return new Promise((resolve) => {
     canvas.toBlob(
@@ -280,31 +342,30 @@ export async function renderCroppedPortraitBlob(
         });
       },
       useWebp ? 'image/webp' : 'image/jpeg',
-      0.92
+      0.90
     );
   });
 }
 
 /**
- * Generates an instant Sony Alpha AI enhanced preview source for the Edit Photo Studio
- * (processed once per source/mode toggle so zoom/pan stays instantaneous at 60fps).
+ * Generates an instant HD Sony Alpha AI enhanced preview source for the Edit Photo Studio
+ * (upscales small photos cleanly up to 1200px so preview shows realistic pixel clarity).
  */
 export async function generateEnhancedPreviewUrl(imageSrc, aiMode = 'natural') {
   const img = await loadImageElement(imageSrc);
-  const maxDim = 960;
-  const scale = Math.min(maxDim / Math.max(img.width, img.height), 1.4);
+  const maxDim = Math.max(img.width, img.height);
+  const targetMaxDim = Math.min(1280, Math.max(960, Math.round(maxDim * 1.35)));
+  const scale = targetMaxDim / Math.max(1, maxDim);
   const w = Math.max(1, Math.round(img.width * scale));
   const h = Math.max(1, Math.round(img.height * scale));
 
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
+  drawProgressiveRegion(img, 0, 0, img.width, img.height, canvas);
+
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return imageSrc;
-
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, 0, 0, w, h);
 
   const imgData = ctx.getImageData(0, 0, w, h);
   applySonyAlphaEnhancement(imgData, aiMode);

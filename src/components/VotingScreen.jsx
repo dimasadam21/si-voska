@@ -55,20 +55,20 @@ export default function VotingScreen({
     }
   };
 
-  // Responsive grid sizing so 4 OSIS or 6 MPK maintain balanced portrait proportions in 1 screen without scroll
+  // Responsive full-width grid sizing so OSIS & MPK photos stretch edge-to-edge across the screen cleanly
   const gridColsClass =
     activeCandidates.length <= 2
-      ? 'grid-cols-2 max-w-3xl mx-auto w-full gap-4'
+      ? 'grid-cols-2 w-full gap-2.5 sm:gap-3'
       : activeCandidates.length === 3
-        ? 'grid-cols-3 max-w-5xl mx-auto w-full gap-3 sm:gap-4'
+        ? 'grid-cols-3 w-full gap-2 sm:gap-3'
         : activeCandidates.length === 4
-          ? 'grid-cols-2 lg:grid-cols-4 max-w-6xl mx-auto w-full gap-2.5 sm:gap-4'
+          ? 'grid-cols-2 lg:grid-cols-4 w-full gap-2 sm:gap-2.5'
           : activeCandidates.length <= 6
-            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 max-w-7xl mx-auto w-full gap-2 sm:gap-3'
-            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 max-w-7xl mx-auto w-full gap-2.5 sm:gap-3';
+            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 w-full gap-1.5 sm:gap-2'
+            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 w-full gap-2 sm:gap-2.5';
 
   return (
-    <div className="h-full w-full px-3 sm:px-6 py-1.5 sm:py-2 flex flex-col justify-between overflow-hidden">
+    <div className="h-full w-full px-1.5 sm:px-2.5 py-1.5 flex flex-col justify-between overflow-hidden">
 
       {/* ================= PROMINENT HEADER BAR WITH STAGE TITLE ================= */}
       <div className="flex-shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
@@ -134,14 +134,14 @@ export default function VotingScreen({
 
       </div>
 
-      {/* ================= KOTAK KANDIDAT (FIT FULL SCREEN DINAMIS & PROPORSIONAL) ================= */}
-      <div className={`flex-1 min-h-0 my-1.5 sm:my-2 grid ${gridColsClass} items-stretch`}>
+      {/* ================= KOTAK KANDIDAT (FULL LEBAR LAYAR KIRI-KANAN & PROPORSIONAL) ================= */}
+      <div className={`flex-1 min-h-0 my-1 sm:my-1.5 grid ${gridColsClass} items-stretch`}>
         {activeCandidates.map((candidate) => {
           const isSvg = isVectorAvatar(candidate.photo);
           return (
           <div
             key={`${votingStage}-${candidate.id}`}
-            className={`group relative min-h-0 h-full flex flex-col justify-between glass-card-candidate rounded-2xl p-2 sm:p-2.5 border transition-all duration-300 shadow-xl overflow-hidden ${
+            className={`group relative min-h-0 h-full flex flex-col justify-between glass-card-candidate rounded-2xl p-1.5 sm:p-2 border transition-all duration-300 shadow-xl overflow-hidden ${
               isMpkStage
                 ? 'border-sky-700/60 hover:border-sky-400/80'
                 : 'border-slate-700/70 hover:border-amber-400/80'

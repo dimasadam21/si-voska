@@ -2248,7 +2248,7 @@ export default function AdminModal({
                   {isCropActive && rawCropSource && aiEnhanceEnabled && !compareOriginal && (
                     <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-[10px] font-bold text-amber-300">
                       <Sparkles className="w-3 h-3" />
-                      <span>Sony Alpha AI ({aiMode === 'pro' ? 'Ultra Tajam' : 'Natural'})</span>
+                      <span>Sony Alpha AI • 1200×1500 HD ({aiMode === 'pro' ? 'Ultra Tajam' : 'Natural'})</span>
                     </span>
                   )}
                 </div>
