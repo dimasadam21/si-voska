@@ -245,10 +245,10 @@ export async function ensureSeeded(fallbackDb) {
 
   seedPromise = (async () => {
     const [settingsRes, candRes, studRes, votesRes] = await Promise.all([
-      sb.from('app_settings').select('id', { count: 'exact', head: true }),
-      sb.from('candidates').select('id', { count: 'exact', head: true }),
-      sb.from('students').select('id', { count: 'exact', head: true }),
-      sb.from('votes').select('id', { count: 'exact', head: true })
+      sb.from('app_settings').select('id', { count: 'exact' }).limit(1),
+      sb.from('candidates').select('id', { count: 'exact' }).limit(1),
+      sb.from('students').select('id', { count: 'exact' }).limit(1),
+      sb.from('votes').select('id', { count: 'exact' }).limit(1)
     ]);
 
     if (settingsRes.error) throw settingsRes.error;
