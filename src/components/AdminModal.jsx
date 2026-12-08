@@ -4,7 +4,8 @@ import {
   Settings as SettingsIcon, Download, RefreshCw, AlertTriangle,
   CheckCircle, PlusCircle, Trash2, Edit3, Shield, UserX, Award,
   Plus, Upload, Image as ImageIcon, Clock, Search, UserPlus,
-  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, Crop, Sparkles, Camera, Eye, Lock, Activity
+  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, Crop, Sparkles, Camera, Eye, Lock, Activity,
+  Maximize2, Minimize2
 } from 'lucide-react';
 import {
   isVectorAvatar,
@@ -51,6 +52,9 @@ export default function AdminModal({
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [activeTab, setActiveTab] = useState('quickcount'); // 'quickcount' (Live Report DPT) | 'results' (Locked Vote Tallies) | 'candidates' | 'voters' | 'export' | 'settings'
   const [liveFeedSearch, setLiveFeedSearch] = useState('');
+  const [liveFeedClassFilter, setLiveFeedClassFilter] = useState('ALL');
+  const [isLiveFullscreen, setIsLiveFullscreen] = useState(false);
+  const [liveNowMs, setLiveNowMs] = useState(() => Date.now());
   const [isResultsUnlocked, setIsResultsUnlocked] = useState(false);
   const [resultsPinInput, setResultsPinInput] = useState('');
   const [resultsPinError, setResultsPinError] = useState('');
@@ -144,6 +148,15 @@ export default function AdminModal({
       cancelled = true;
     };
   }, [isOpen, isCropActive, rawCropSource, aiEnhanceEnabled, aiMode]);
+
+  useEffect(() => {
+    if (!isOpen || !isAuthenticated || activeTab !== 'quickcount') return undefined;
+    setLiveNowMs(Date.now());
+    const timer = setInterval(() => {
+      setLiveNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isOpen, isAuthenticated, activeTab]);
   const [candidateForm, setCandidateForm] = useState({
     name: '',
     className: '',
@@ -264,6 +277,7 @@ export default function AdminModal({
   };
 
   const handleCloseAdminPanel = () => {
+    setIsLiveFullscreen(false);
     setIsResultsUnlocked(false);
     setResultsPinInput('');
     setResultsPinError('');
@@ -857,21 +871,80 @@ export default function AdminModal({
     return matchSearch && matchClass;
   });
 
+  // Lookup map for student ID / NIS without leaking candidate selections
+  const studentIdentityMap = new Map();
+  for (const s of students) {
+    const key = `${String(s?.name || '').trim().toLowerCase()}__${String(s?.className || '').trim().toLowerCase()}`;
+    if (key !== '__') studentIdentityMap.set(key, s);
+  }
+
+  const formatRelativeVoteAge = (timestamp) => {
+    const ts = Date.parse(timestamp || '');
+    if (Number.isNaN(ts)) return '-';
+    const diffSec = Math.max(0, Math.floor((liveNowMs - ts) / 1000));
+    if (diffSec < 10) return 'Baru saja';
+    if (diffSec < 60) return `${diffSec} dtk lalu`;
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin} mnt lalu`;
+    const diffHour = Math.floor(diffMin / 60);
+    return `${diffHour} jam ${diffMin % 60} mnt lalu`;
+  };
+
+  // Distinct class options from recorded votes + DPT for Live Report filter
+  const liveFeedClassOptions = Array.from(
+    new Set([
+      ...votes.map(v => String(v?.voterClass || '').trim()).filter(Boolean),
+      ...students.map(s => String(s?.className || '').trim()).filter(Boolean)
+    ])
+  ).sort((a, b) => a.localeCompare(b, 'id-ID'));
+
   // Live DPT Report feed (newest voters first, NEVER shows candidate choice)
-  const liveFeedVotes = [...votes]
+  const indexedVotes = votes.map((v, idx) => ({ ...v, _seqNumber: idx + 1 }));
+  const latestVoteEntry = indexedVotes.length > 0 ? indexedVotes[indexedVotes.length - 1] : null;
+  const liveFeedVotes = [...indexedVotes]
     .reverse()
     .filter((v) => {
+      const voterClass = String(v.voterClass || '').trim();
+      if (liveFeedClassFilter === 'LEVEL_X' && !/^X\b/i.test(voterClass)) return false;
+      if (liveFeedClassFilter === 'LEVEL_XI' && !/^XI\b/i.test(voterClass)) return false;
+      if (liveFeedClassFilter === 'LEVEL_XII' && !/^XII\b/i.test(voterClass)) return false;
+      if (liveFeedClassFilter === 'GURU_STAFF' && !/guru|staff|karyawan|pendidik/i.test(voterClass)) return false;
+      if (
+        liveFeedClassFilter !== 'ALL' &&
+        !['LEVEL_X', 'LEVEL_XI', 'LEVEL_XII', 'GURU_STAFF'].includes(liveFeedClassFilter) &&
+        voterClass !== liveFeedClassFilter
+      ) {
+        return false;
+      }
+
       const q = liveFeedSearch.trim().toLowerCase();
       if (!q) return true;
+      const stu = studentIdentityMap.get(`${String(v.voterName || '').trim().toLowerCase()}__${voterClass.toLowerCase()}`);
       return (
         String(v.voterName || '').toLowerCase().includes(q) ||
-        String(v.voterClass || '').toLowerCase().includes(q)
+        voterClass.toLowerCase().includes(q) ||
+        String(stu?.nis || '').toLowerCase().includes(q) ||
+        String(stu?.id || v.studentId || '').toLowerCase().includes(q)
       );
     });
 
+  const liveClockFormatted = new Date(liveNowMs).toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+
+  const isFullscreenLive = Boolean(isAuthenticated && activeTab === 'quickcount' && isLiveFullscreen);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 lg:p-6 bg-slate-950/85 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-5xl h-[92vh] glass-panel rounded-3xl border border-amber-500/40 shadow-2xl flex flex-col overflow-hidden">
+    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md animate-fade-in ${
+      isFullscreenLive ? 'p-0' : 'p-1.5 sm:p-2.5 lg:p-3.5'
+    }`}>
+      <div className={`relative w-full glass-panel border border-amber-500/40 shadow-2xl flex flex-col overflow-hidden ${
+        isFullscreenLive
+          ? 'max-w-none h-full rounded-none'
+          : 'max-w-[97vw] xl:max-w-[1440px] h-[95vh] rounded-3xl'
+      }`}>
 
         {/* ================= MODAL HEADER ================= */}
         <div className="flex items-center justify-between px-6 py-3.5 border-b border-slate-700/60 bg-slate-900/80">

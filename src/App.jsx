@@ -305,10 +305,10 @@ export default function App() {
     fetchData({ includeStudents: true });
   }, [fetchData]);
 
-  // Adaptive background polling: fast (5s) when Admin Panel is open, relaxed (20s) on Welcome screen, paused while voting
+  // Adaptive background polling: fast (3s) when Admin Panel is open, relaxed (20s) on Welcome screen, paused while voting
   useEffect(() => {
     if (currentView === 'voting') return undefined;
-    const pollMs = isAdminOpen ? 5000 : 20000;
+    const pollMs = isAdminOpen ? 3000 : 20000;
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       fetchData({ includeStudents: false });
