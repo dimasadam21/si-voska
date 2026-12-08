@@ -528,7 +528,7 @@ function buildCandidateStats(list, votes, idField) {
 // GET Live Stats
 app.get('/api/stats', (req, res) => {
   const totalVotes = db.votes.length;
-  const totalDpt = db.settings.totalDpt || 1789;
+  const totalDpt = db.settings.totalDpt || 1927;
   const totalAbstain = Math.max(0, totalDpt - totalVotes);
   const turnoutPercentage = totalDpt > 0 ? ((totalVotes / totalDpt) * 100).toFixed(1) : 0;
 

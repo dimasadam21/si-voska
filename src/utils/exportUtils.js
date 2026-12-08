@@ -774,6 +774,7 @@ export function exportDptToExcel(students = [], votedKeySet = new Set(), { mode 
       if (targetClass === 'GRADE_X') return cls.startsWith('X ');
       if (targetClass === 'GRADE_XI') return cls.startsWith('XI ');
       if (targetClass === 'GRADE_XII') return cls.startsWith('XII ');
+      if (targetClass === 'GRADE_GURU') return /guru|staff|karyawan|pendidik|pustakawan|pengadministrasi|operator|penata/i.test(cls);
       return cls.toLowerCase() === targetClass.toLowerCase();
     });
 
@@ -892,15 +893,22 @@ export async function parseDptExcelFile(file) {
       if (foundNameIdx !== -1) {
         headerIdx = r;
         nameCol = foundNameIdx;
-        classCol = row.findIndex((h) =>
-          h.includes('kelas') || h.includes('rombel') || h === 'class' ||
-          h.includes('jabatan') || h.includes('unit') || h.includes('bagian') ||
-          h.includes('status') || h.includes('keterangan') || h.includes('kelompok')
-        );
-        nisCol = row.findIndex((h) =>
-          h === 'nis' || h.includes('nisn') || h.includes('induk') ||
-          h === 'nip' || h.includes('nip') || h.includes('nuptk')
-        );
+        const findHeaderIdx = (preds) => {
+          for (const p of preds) {
+            const idx = row.findIndex(p);
+            if (idx !== -1) return idx;
+          }
+          return -1;
+        };
+        classCol = findHeaderIdx([
+          (h) => h.includes('kelas') || h.includes('rombel') || h === 'class',
+          (h) => h.includes('jabatan') || h.includes('unit') || h.includes('bagian'),
+          (h) => h.includes('kelompok') || h.includes('keterangan') || h.includes('status')
+        ]);
+        nisCol = findHeaderIdx([
+          (h) => h === 'nis' || h.includes('nisn') || h.includes('induk'),
+          (h) => h === 'nip' || h.includes('nip') || h.includes('nuptk')
+        ]);
         break;
       }
     }
@@ -912,7 +920,7 @@ export async function parseDptExcelFile(file) {
       const row = matrix[r];
       if (!Array.isArray(row)) continue;
       const rawName = String(row[nameCol] ?? '').trim();
-      if (!rawName || /^(total|jumlah|rekap)/i.test(rawName)) continue;
+      if (!rawName || /^\(\d+\)$/.test(rawName) || /^(total|jumlah|rekap)/i.test(rawName)) continue;
 
       const rawClass = classCol !== -1 ? String(row[classCol] ?? '').trim() : fallbackSheetClass;
       if (!rawClass) continue;

@@ -4,7 +4,7 @@ export const defaultData = {
     subTitle: "Sistem Voting SKANISA",
     schoolName: "SMK Negeri 1 Magelang",
     quote: "Selamat Anda telah berpartisipasi dan mensukseskan program Pemilos SMKN 1 Magelang. Satu suara Anda adalah langkah nyata memajukan almamater SKANISA yang unggul, berkarakter, dan berprestasi!",
-    totalDpt: 1789,
+    totalDpt: 1927,
     quoteDuration: 3,
     adminPin: "qulyani",
     votingOpen: true,

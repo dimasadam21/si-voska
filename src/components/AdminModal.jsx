@@ -67,7 +67,7 @@ export default function AdminModal({
   // Settings form state
   const [quoteInput, setQuoteInput] = useState(settings?.quote || '');
   const [quoteDurationInput, setQuoteDurationInput] = useState(settings?.quoteDuration || 3);
-  const [dptInput, setDptInput] = useState(settings?.totalDpt || 1789);
+  const [dptInput, setDptInput] = useState(settings?.totalDpt || 1927);
   const [electionTitleInput, setElectionTitleInput] = useState(settings?.electionTitle || '');
   const [votingOpenInput, setVotingOpenInput] = useState(settings?.votingOpen ?? true);
   const [singleVoteOnlyInput, setSingleVoteOnlyInput] = useState(settings?.singleVoteOnly ?? true);
@@ -245,7 +245,7 @@ export default function AdminModal({
         setPinInput('');
         setQuoteInput(settings?.quote || '');
         setQuoteDurationInput(settings?.quoteDuration || 3);
-        setDptInput(settings?.totalDpt || 1789);
+        setDptInput(settings?.totalDpt || 1927);
         setElectionTitleInput(settings?.electionTitle || '');
         setVotingOpenInput(settings?.votingOpen ?? true);
         setSingleVoteOnlyInput(settings?.singleVoteOnly ?? true);
@@ -682,6 +682,7 @@ export default function AdminModal({
       if (studentClassFilter === 'GRADE_X') matchClass = s.className.startsWith('X ');
       else if (studentClassFilter === 'GRADE_XI') matchClass = s.className.startsWith('XI ');
       else if (studentClassFilter === 'GRADE_XII') matchClass = s.className.startsWith('XII ');
+      else if (studentClassFilter === 'GRADE_GURU') matchClass = /guru|staff|karyawan|pendidik|pustakawan|pengadministrasi|operator|penata/i.test(s.className);
       else matchClass = s.className.toLowerCase() === studentClassFilter.toLowerCase();
     }
 
@@ -696,7 +697,7 @@ export default function AdminModal({
   const totalStudentPages = Math.ceil(filteredStudents.length / studentsPerPage) || 1;
   const currentStudentPage = Math.min(Math.max(1, studentPage), totalStudentPages);
   const displayedStudents = filteredStudents.slice((currentStudentPage - 1) * studentsPerPage, currentStudentPage * studentsPerPage);
-  const totalDptCount = students.length || settings?.totalDpt || 1789;
+  const totalDptCount = students.length || settings?.totalDpt || 1927;
   const totalVotedCount = votes.length;
   const totalUnvotedCount = Math.max(0, totalDptCount - totalVotedCount);
 
@@ -908,7 +909,7 @@ export default function AdminModal({
       if (liveFeedClassFilter === 'LEVEL_X' && !/^X\b/i.test(voterClass)) return false;
       if (liveFeedClassFilter === 'LEVEL_XI' && !/^XI\b/i.test(voterClass)) return false;
       if (liveFeedClassFilter === 'LEVEL_XII' && !/^XII\b/i.test(voterClass)) return false;
-      if (liveFeedClassFilter === 'GURU_STAFF' && !/guru|staff|karyawan|pendidik/i.test(voterClass)) return false;
+      if (liveFeedClassFilter === 'GURU_STAFF' && !/guru|staff|karyawan|pendidik|pustakawan|pengadministrasi|operator|penata/i.test(voterClass)) return false;
       if (
         liveFeedClassFilter !== 'ALL' &&
         !['LEVEL_X', 'LEVEL_XI', 'LEVEL_XII', 'GURU_STAFF'].includes(liveFeedClassFilter) &&
@@ -1102,7 +1103,7 @@ export default function AdminModal({
                   }`}
               >
                 <Users className="w-4 h-4" />
-                <span>Data Pemilih & DPT ({students.length || settings?.totalDpt || 1789})</span>
+                <span>Data Pemilih & DPT ({students.length || settings?.totalDpt || 1927})</span>
               </button>
 
               <button
@@ -1993,6 +1994,7 @@ export default function AdminModal({
                               <option value="GRADE_X">Tingkat X (Semua)</option>
                               <option value="GRADE_XI">Tingkat XI (Semua)</option>
                               <option value="GRADE_XII">Tingkat XII (Semua)</option>
+                              <option value="GRADE_GURU">Guru & Tendik (Semua)</option>
                             </optgroup>
                             <optgroup label="Pilih Kelas Spesifik">
                               {dynamicClassOptions.map(c => (
