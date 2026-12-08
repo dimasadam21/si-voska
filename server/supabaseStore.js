@@ -10,6 +10,9 @@ let supabaseDisabledReason = 'SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belum dii
 let seedPromise = null;
 let hasSeededOnce = false;
 let studentsSupportsNis = true;
+let lastFailureAt = 0;
+let lastFailureMessage = '';
+const RETRY_COOLDOWN_MS = 10000;
 
 function isPlaceholderValue(val = '') {
   const s = String(val).trim();
@@ -56,6 +59,30 @@ export function getSupabaseStatus() {
       ? String(process.env.SUPABASE_URL).trim().replace(/^https?:\/\//i, '').split('/')[0]
       : null
   };
+}
+
+export async function canUseSupabase(fallbackDb, { force = false } = {}) {
+  const sb = initClient();
+  if (!sb) return false;
+  if (hasSeededOnce) return true;
+  if (!force && lastFailureAt && Date.now() - lastFailureAt < RETRY_COOLDOWN_MS) {
+    return false;
+  }
+  try {
+    await ensureSeeded(fallbackDb);
+    lastFailureAt = 0;
+    lastFailureMessage = '';
+    return true;
+  } catch (err) {
+    lastFailureAt = Date.now();
+    lastFailureMessage = err?.message || 'Gagal terhubung ke Supabase';
+    console.warn('[Supabase Fallback]', lastFailureMessage);
+    return false;
+  }
+}
+
+export function getLastSupabaseError() {
+  return lastFailureMessage;
 }
 
 function settingsFromRow(row, fallback = {}) {
