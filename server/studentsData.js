@@ -10732,5 +10732,833 @@ export const defaultStudents = [
     "name": "WINDY FANTIKA PUTRI",
     "className": "XII TKJ B",
     "nis": "2425329"
+  },
+  {
+    "id": "STD-1790",
+    "name": "Suyatmi, S.Pd.Kn.",
+    "className": "Guru Madya",
+    "nis": "196612211991032005"
+  },
+  {
+    "id": "STD-1791",
+    "name": "Sri Puji Hastuti, S.ST., M.Si.",
+    "className": "Guru Madya",
+    "nis": "196708231992032004"
+  },
+  {
+    "id": "STD-1792",
+    "name": "Sun Sumitriyah, S.Pd., M.Si.",
+    "className": "Guru Madya",
+    "nis": "196903012003122005"
+  },
+  {
+    "id": "STD-1793",
+    "name": "Yuwono, S.Pd.",
+    "className": "Guru Madya",
+    "nis": "196906041992031008"
+  },
+  {
+    "id": "STD-1794",
+    "name": "I Nyoman Sudarma, S.Pd., M.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "197501032003121007"
+  },
+  {
+    "id": "STD-1795",
+    "name": "Ekmah Suharta, S.Pd.",
+    "className": "Guru Madya",
+    "nis": "196801161990031006"
+  },
+  {
+    "id": "STD-1796",
+    "name": "Jonny Siahaan, S.ST.",
+    "className": "Guru Madya",
+    "nis": "196805051992031010"
+  },
+  {
+    "id": "STD-1797",
+    "name": "Drs. Tokhibin, M.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "196809112005011007"
+  },
+  {
+    "id": "STD-1798",
+    "name": "Yoga Budi Santosa, S.ST.",
+    "className": "Guru Madya",
+    "nis": "196810261992031006"
+  },
+  {
+    "id": "STD-1799",
+    "name": "Putranto, S.Pd., M.Si.",
+    "className": "Guru Ahli Madya",
+    "nis": "196909172005011008"
+  },
+  {
+    "id": "STD-1800",
+    "name": "Subchan, S.Kom. M.Si.",
+    "className": "Guru Ahli Madya",
+    "nis": "197106282005011005"
+  },
+  {
+    "id": "STD-1801",
+    "name": "Sugeng Rusbiyanto, S.Pd., M.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "197702212003121004"
+  },
+  {
+    "id": "STD-1802",
+    "name": "Karmila, S.Pd., M.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "197804122008012017"
+  },
+  {
+    "id": "STD-1803",
+    "name": "Edhi Suranto, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "196705081995121002"
+  },
+  {
+    "id": "STD-1804",
+    "name": "Hari Purnomo, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "196705282005011004"
+  },
+  {
+    "id": "STD-1805",
+    "name": "Sri Eko Lusmiyati, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "196806222005012010"
+  },
+  {
+    "id": "STD-1806",
+    "name": "Jumadiyanto, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "196910202005011003"
+  },
+  {
+    "id": "STD-1807",
+    "name": "Anang Waskito, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "197109202006041008"
+  },
+  {
+    "id": "STD-1808",
+    "name": "Sri Pujiani, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "197204242002122006"
+  },
+  {
+    "id": "STD-1809",
+    "name": "Sulistiyati Handayani, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "197207252006042014"
+  },
+  {
+    "id": "STD-1810",
+    "name": "Rina Dewi Septanti, S.Pd., M.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "197309292006042018"
+  },
+  {
+    "id": "STD-1811",
+    "name": "Sani Susilo, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "197311152003121007"
+  },
+  {
+    "id": "STD-1812",
+    "name": "Agung Budi Riyanto, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "197405252005011008"
+  },
+  {
+    "id": "STD-1813",
+    "name": "Dwi Ikarti, S.Pd., M.Si.",
+    "className": "Guru Ahli Madya",
+    "nis": "197712112005012005"
+  },
+  {
+    "id": "STD-1814",
+    "name": "Surya Handayana, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "197808012006041016"
+  },
+  {
+    "id": "STD-1815",
+    "name": "Indaryanto, S.Pd.T.",
+    "className": "Guru Ahli Madya",
+    "nis": "197906182009021002"
+  },
+  {
+    "id": "STD-1816",
+    "name": "Nur Latifah, S.Pd., M.Si.",
+    "className": "Guru Ahli Madya",
+    "nis": "198003092003122006"
+  },
+  {
+    "id": "STD-1817",
+    "name": "Setyo Triwinarno, S.Pd., M.Eng.",
+    "className": "Guru Ahli Madya",
+    "nis": "198006232006041008"
+  },
+  {
+    "id": "STD-1818",
+    "name": "Iskandar, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "198111272009031002"
+  },
+  {
+    "id": "STD-1819",
+    "name": "Umi Khumaidah, S.Pd.",
+    "className": "Guru Ahli Madya",
+    "nis": "196705102005012009"
+  },
+  {
+    "id": "STD-1820",
+    "name": "Dra. Wiwiek Susiyaningrum, M.A.",
+    "className": "Guru Ahli Muda",
+    "nis": "196905162005012013"
+  },
+  {
+    "id": "STD-1821",
+    "name": "Aniek Soesilowati, S.Pd., M.Si.",
+    "className": "Guru Ahli Muda",
+    "nis": "197001292007012007"
+  },
+  {
+    "id": "STD-1822",
+    "name": "Morlan Purba Sibarani, S.Pd., M.Si.",
+    "className": "Guru Muda",
+    "nis": "197005042007011020"
+  },
+  {
+    "id": "STD-1823",
+    "name": "Yekti Rahayu Harsiwiyanti, S.Pd.",
+    "className": "Guru Muda",
+    "nis": "197007182007012008"
+  },
+  {
+    "id": "STD-1824",
+    "name": "Wigati Hati Nurani, S.Pd.",
+    "className": "Guru Muda",
+    "nis": "197011122007012010"
+  },
+  {
+    "id": "STD-1825",
+    "name": "Retno Boedi Pangastoeti, S.Pd., M.Si.",
+    "className": "Guru Muda",
+    "nis": "197105042006042019"
+  },
+  {
+    "id": "STD-1826",
+    "name": "Kasim, S.Pd.",
+    "className": "Guru Muda",
+    "nis": "197207062006041018"
+  },
+  {
+    "id": "STD-1827",
+    "name": "Uies Christanti, S.Pd., M.Pd.",
+    "className": "Guru Muda",
+    "nis": "197401212007012013"
+  },
+  {
+    "id": "STD-1828",
+    "name": "Rondiyah, S.Pd.",
+    "className": "Guru Muda",
+    "nis": "197402202007012009"
+  },
+  {
+    "id": "STD-1829",
+    "name": "Theresia Widi Hartatik, S.Pd.",
+    "className": "Guru Muda",
+    "nis": "197406122006042024"
+  },
+  {
+    "id": "STD-1830",
+    "name": "Gunawan Budi Santosa, S.Pd.T.",
+    "className": "Guru Muda",
+    "nis": "197504112009031002"
+  },
+  {
+    "id": "STD-1831",
+    "name": "L. Dyah Dhamayanti, S.Pd.",
+    "className": "Guru Muda",
+    "nis": "197602132006042010"
+  },
+  {
+    "id": "STD-1832",
+    "name": "Tatiek Setiyati, S.Si.",
+    "className": "Guru Muda",
+    "nis": "197603252003122006"
+  },
+  {
+    "id": "STD-1833",
+    "name": "Agustina Dyah Palupi Nurul Khuriyah, S.T.",
+    "className": "Guru Ahli Muda",
+    "nis": "197608172008012009"
+  },
+  {
+    "id": "STD-1834",
+    "name": "Pungky Anjas Kuswara, S.Pd., M.Si.",
+    "className": "Guru Ahli Muda",
+    "nis": "197612192008011002"
+  },
+  {
+    "id": "STD-1835",
+    "name": "Akhmad Eko Widiyanto, S.Pd.T.",
+    "className": "Guru Ahli Muda",
+    "nis": "197806022009031003"
+  },
+  {
+    "id": "STD-1836",
+    "name": "Heru Susanto, S.Th., M.Th.",
+    "className": "Guru Ahli Muda",
+    "nis": "197909022009031002"
+  },
+  {
+    "id": "STD-1837",
+    "name": "Yosephus Yulianus Heri Pramudiyanto, S.T.",
+    "className": "Guru Ahli Muda",
+    "nis": "198011262010011011"
+  },
+  {
+    "id": "STD-1838",
+    "name": "Erna Yunita Wijayanti, S.Pd., M.Pd.",
+    "className": "Guru Ahli Muda",
+    "nis": "198106272008012012"
+  },
+  {
+    "id": "STD-1839",
+    "name": "Muhamad Qulyani, S.Pd.I.",
+    "className": "Guru Ahli Muda",
+    "nis": "198206022009031001"
+  },
+  {
+    "id": "STD-1840",
+    "name": "Syaefudin Afan Eko Haryono, S.T.",
+    "className": "Guru Ahli Muda",
+    "nis": "198306162010011022"
+  },
+  {
+    "id": "STD-1841",
+    "name": "Mamik Yunanto, S.Pd.",
+    "className": "Guru Ahli Muda",
+    "nis": "198401032009031001"
+  },
+  {
+    "id": "STD-1842",
+    "name": "Novia Arum Firsti Cahyaningsih, S.Pd.T.",
+    "className": "Guru Ahli Muda",
+    "nis": "198411282009032005"
+  },
+  {
+    "id": "STD-1843",
+    "name": "Puji Wijayanti, S.Pd.",
+    "className": "Guru Ahli Muda",
+    "nis": "198506282009022003"
+  },
+  {
+    "id": "STD-1844",
+    "name": "Miftakhus Sholikhah, S.Pd., M.Pd.",
+    "className": "Guru Ahli Muda",
+    "nis": "199002232015032003"
+  },
+  {
+    "id": "STD-1845",
+    "name": "Hery Sumarjono, S.Pd., M.Si.",
+    "className": "Guru Ahli Muda",
+    "nis": "197007302008011004"
+  },
+  {
+    "id": "STD-1846",
+    "name": "Nining Pristiwahyuni, S.Ag.",
+    "className": "Guru Ahli Muda",
+    "nis": "197502282009032004"
+  },
+  {
+    "id": "STD-1847",
+    "name": "Sulistiyoko, S.Pd.T.",
+    "className": "Guru Ahli Muda",
+    "nis": "197603072008011009"
+  },
+  {
+    "id": "STD-1848",
+    "name": "Andi Wibowo, S.Pd.T.",
+    "className": "Guru Ahli Muda",
+    "nis": "197802072009031003"
+  },
+  {
+    "id": "STD-1849",
+    "name": "Agus Rahmadi, S.Pd.T.",
+    "className": "Guru Ahli Muda",
+    "nis": "197804302009031003"
+  },
+  {
+    "id": "STD-1850",
+    "name": "Fitriyana, S.Ag.",
+    "className": "Guru Ahli Muda",
+    "nis": "197905012010012012"
+  },
+  {
+    "id": "STD-1851",
+    "name": "Ekaningsih, S.Pd.",
+    "className": "Guru Ahli Muda",
+    "nis": "197909022009032003"
+  },
+  {
+    "id": "STD-1852",
+    "name": "Dany Ikha Wijayati, S.Pd.Si.",
+    "className": "Guru Ahli Muda",
+    "nis": "198607212009032004"
+  },
+  {
+    "id": "STD-1853",
+    "name": "Pria Kardianto, S.Pd.",
+    "className": "Guru Pertama",
+    "nis": "198506242011011013"
+  },
+  {
+    "id": "STD-1854",
+    "name": "Dyah Ayu Kusumaningrum, S.Pd.",
+    "className": "Guru Pertama",
+    "nis": "198908022014022001"
+  },
+  {
+    "id": "STD-1855",
+    "name": "Bekti Pratiwi, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198911212017082004"
+  },
+  {
+    "id": "STD-1856",
+    "name": "Khoirul Putro Romadhon, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199403062020121012"
+  },
+  {
+    "id": "STD-1857",
+    "name": "Faizal Anggi Tofani, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199504282019021003"
+  },
+  {
+    "id": "STD-1858",
+    "name": "Uswatun Khasanah, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199511222020122015"
+  },
+  {
+    "id": "STD-1859",
+    "name": "Muhammad Syaffril, S.Sos.",
+    "className": "Pustakawan Mahir",
+    "nis": "198001102010011018"
+  },
+  {
+    "id": "STD-1860",
+    "name": "Sumaryadi",
+    "className": "Pengadministrasi Perkantoran",
+    "nis": "197001302009011001"
+  },
+  {
+    "id": "STD-1861",
+    "name": "Mulyana",
+    "className": "Pengadministrasi Perkantoran",
+    "nis": "197902172010011004"
+  },
+  {
+    "id": "STD-1862",
+    "name": "Heri Setiyanto, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "197705312022211003"
+  },
+  {
+    "id": "STD-1863",
+    "name": "Heni Triwiningsih, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198202222025212025"
+  },
+  {
+    "id": "STD-1864",
+    "name": "Fakhrudin, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198402072023211007"
+  },
+  {
+    "id": "STD-1865",
+    "name": "Zakalina Natalia Puspitasari, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198412282025212018"
+  },
+  {
+    "id": "STD-1866",
+    "name": "Ari Sapto Nugroho, S.Pd.T.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198502232025211021"
+  },
+  {
+    "id": "STD-1867",
+    "name": "Yuni Susanto, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198506162022211009"
+  },
+  {
+    "id": "STD-1868",
+    "name": "Toto Riptono, S.Pd.Kor.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198703072023211008"
+  },
+  {
+    "id": "STD-1869",
+    "name": "Supriyati, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198706132022212009"
+  },
+  {
+    "id": "STD-1870",
+    "name": "Arina Manasika, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198802032022212013"
+  },
+  {
+    "id": "STD-1871",
+    "name": "Fahrudin Yusuf, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198804172025211029"
+  },
+  {
+    "id": "STD-1872",
+    "name": "Arif Wicaksono, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198806042022211002"
+  },
+  {
+    "id": "STD-1873",
+    "name": "Dani Kartika Hapsari, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198903252025212027"
+  },
+  {
+    "id": "STD-1874",
+    "name": "Abdul Azis, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198906272024211018"
+  },
+  {
+    "id": "STD-1875",
+    "name": "Muhammad Zudhi Fanani, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198910212022211008"
+  },
+  {
+    "id": "STD-1876",
+    "name": "Faridhatun Ulfa, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198910262025212026"
+  },
+  {
+    "id": "STD-1877",
+    "name": "Arum Puji Rahayu, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199102132023212023"
+  },
+  {
+    "id": "STD-1878",
+    "name": "Noor Utomo, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199106192024211005"
+  },
+  {
+    "id": "STD-1879",
+    "name": "Rahmat Hidayat Mulyono, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199107092022211003"
+  },
+  {
+    "id": "STD-1880",
+    "name": "Awang Arief Setiawan, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199111292022211003"
+  },
+  {
+    "id": "STD-1881",
+    "name": "Nensi Safita Nirmala Dewi, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199112162022212015"
+  },
+  {
+    "id": "STD-1882",
+    "name": "Arif Kuntono Adji, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199206162022211011"
+  },
+  {
+    "id": "STD-1883",
+    "name": "Asriati Dwi Nur Setyaningrum, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199304072024212026"
+  },
+  {
+    "id": "STD-1884",
+    "name": "Shofia Farida, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199304242025212034"
+  },
+  {
+    "id": "STD-1885",
+    "name": "Hafida Kholifatul Janah, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199307162025212022"
+  },
+  {
+    "id": "STD-1886",
+    "name": "Tiyas Dwi Setiawan, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199404112022211004"
+  },
+  {
+    "id": "STD-1887",
+    "name": "Shobirin, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199410032023211006"
+  },
+  {
+    "id": "STD-1888",
+    "name": "Wulan Ramadani, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199502202022212008"
+  },
+  {
+    "id": "STD-1889",
+    "name": "Inayati Makrifah, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199507282022212014"
+  },
+  {
+    "id": "STD-1890",
+    "name": "Linda Nuriawati, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199508292024212022"
+  },
+  {
+    "id": "STD-1891",
+    "name": "Efendi, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199602082022211005"
+  },
+  {
+    "id": "STD-1892",
+    "name": "Eko Panji Pangestu, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199602222022211003"
+  },
+  {
+    "id": "STD-1893",
+    "name": "Abdur Rofi' Zihni, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199603152022211008"
+  },
+  {
+    "id": "STD-1894",
+    "name": "Ajeng Kurnia Lestari, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199604182023212016"
+  },
+  {
+    "id": "STD-1895",
+    "name": "Framasta Helen Yuliana, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199610192022212004"
+  },
+  {
+    "id": "STD-1896",
+    "name": "Muhamad Yaskur, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199705142025211015"
+  },
+  {
+    "id": "STD-1897",
+    "name": "Andang Priyantoro, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198107012025211102"
+  },
+  {
+    "id": "STD-1898",
+    "name": "Fika Sari Fibri Hastuti, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198302282025212060"
+  },
+  {
+    "id": "STD-1899",
+    "name": "Nur Cholis, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198608232025211106"
+  },
+  {
+    "id": "STD-1900",
+    "name": "Tri Nurgiyanto, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "198808132025211095"
+  },
+  {
+    "id": "STD-1901",
+    "name": "Dimas Adam Saputra, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199309242025211089"
+  },
+  {
+    "id": "STD-1902",
+    "name": "Tripramudita Dewimurti, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199801192025212064"
+  },
+  {
+    "id": "STD-1903",
+    "name": "Alvi Audina Sari, S.Pd.",
+    "className": "Guru Ahli Pertama",
+    "nis": "199908112025212066"
+  },
+  {
+    "id": "STD-1904",
+    "name": "Nur Abidah, S.I.Pust.",
+    "className": "Penata Layanan Operasional",
+    "nis": "197707042025212023"
+  },
+  {
+    "id": "STD-1905",
+    "name": "Muhammad Taufik Akbari, S.H.",
+    "className": "Penata Layanan Operasional",
+    "nis": "198406162025211067"
+  },
+  {
+    "id": "STD-1906",
+    "name": "Anjar Mukhailani, S.Kom.",
+    "className": "Penata Layanan Operasional",
+    "nis": "198806012025211078"
+  },
+  {
+    "id": "STD-1907",
+    "name": "Rini Rusmalasari, S.Pd.",
+    "className": "Penata Layanan Operasional",
+    "nis": "199201042025212062"
+  },
+  {
+    "id": "STD-1908",
+    "name": "Basori, S.Kom.",
+    "className": "Penata Layanan Operasional",
+    "nis": "199201202025211059"
+  },
+  {
+    "id": "STD-1909",
+    "name": "Fadloil, S.Kom.",
+    "className": "Penata Layanan Operasional",
+    "nis": "199210312025211059"
+  },
+  {
+    "id": "STD-1910",
+    "name": "Yulian Novita Dewi, S.Kom.",
+    "className": "Penata Layanan Operasional",
+    "nis": "199407052025212066"
+  },
+  {
+    "id": "STD-1911",
+    "name": "Devi Kurnia Sari, S.E.",
+    "className": "Penata Layanan Operasional",
+    "nis": "199601222025212075"
+  },
+  {
+    "id": "STD-1912",
+    "name": "Mochamad Sinun",
+    "className": "Operator Layanan Operasional",
+    "nis": "197109062025211042"
+  },
+  {
+    "id": "STD-1913",
+    "name": "Rujiatmoko",
+    "className": "Operator Layanan Operasional",
+    "nis": "197503252025211018"
+  },
+  {
+    "id": "STD-1914",
+    "name": "Rokhanan",
+    "className": "Operator Layanan Operasional",
+    "nis": "197508012025211030"
+  },
+  {
+    "id": "STD-1915",
+    "name": "Januwardaya",
+    "className": "Operator Layanan Operasional",
+    "nis": "197901112025211038"
+  },
+  {
+    "id": "STD-1916",
+    "name": "Nashochi",
+    "className": "Operator Layanan Operasional",
+    "nis": "197903082025211043"
+  },
+  {
+    "id": "STD-1917",
+    "name": "Adji Setia Budi",
+    "className": "Operator Layanan Operasional",
+    "nis": "197911012025211037"
+  },
+  {
+    "id": "STD-1918",
+    "name": "Tri Retno Widarti",
+    "className": "Operator Layanan Operasional",
+    "nis": "198202252025212043"
+  },
+  {
+    "id": "STD-1919",
+    "name": "Tugiyono",
+    "className": "Operator Layanan Operasional",
+    "nis": "198301152025211056"
+  },
+  {
+    "id": "STD-1920",
+    "name": "Frandy Purwoko",
+    "className": "Operator Layanan Operasional",
+    "nis": "198601062025211049"
+  },
+  {
+    "id": "STD-1921",
+    "name": "Setiawan",
+    "className": "Operator Layanan Operasional",
+    "nis": "198811252025211075"
+  },
+  {
+    "id": "STD-1922",
+    "name": "Shof Rudin Arifin",
+    "className": "Operator Layanan Operasional",
+    "nis": "198910042025211058"
+  },
+  {
+    "id": "STD-1923",
+    "name": "Dahlia Irma Suryaningsih",
+    "className": "Operator Layanan Operasional",
+    "nis": "199309092025212087"
+  },
+  {
+    "id": "STD-1924",
+    "name": "Imam Azis Nurhuda",
+    "className": "Operator Layanan Operasional",
+    "nis": "199410082025211067"
+  },
+  {
+    "id": "STD-1925",
+    "name": "Deny Dwi Anggara",
+    "className": "Operator Layanan Operasional",
+    "nis": "199512152025211061"
+  },
+  {
+    "id": "STD-1926",
+    "name": "Septianti Purnamasari",
+    "className": "Operator Layanan Operasional",
+    "nis": "199709212025212039"
+  },
+  {
+    "id": "STD-1927",
+    "name": "Akhmad Indra Purnama",
+    "className": "Operator Layanan Operasional",
+    "nis": "199403122025211055"
   }
 ];
