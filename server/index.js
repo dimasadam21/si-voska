@@ -744,8 +744,21 @@ app.post('/api/seed-sample-votes', (req, res) => {
   res.json({ success: true, isServerless: IS_VERCEL, votes: db.votes, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
 });
 
-// GET Export Excel
-app.get('/api/export/excel', (req, res) => {
+function verifyExportPin(req, res) {
+  const providedPin = String(req.body?.pin ?? req.query?.pin ?? '').trim();
+  const expectedPin = String(db.settings.adminPin || 'qulyani').trim();
+  if (!providedPin || providedPin !== expectedPin) {
+    res.status(401).json({
+      success: false,
+      message: 'Password / PIN Admin salah atau belum diisi. Unduh laporan ditolak.'
+    });
+    return false;
+  }
+  return true;
+}
+
+async function handleExportExcel(req, res) {
+  if (!verifyExportPin(req, res)) return;
   try {
     const buffer = generateExcelBuffer(db.votes, db);
     const filename = `Laporan_Hasil_Pemilih_SiVoska_SMKN1Magelang_${new Date().toISOString().slice(0, 10)}.xlsx`;
@@ -756,10 +769,10 @@ app.get('/api/export/excel', (req, res) => {
     console.error('Error generating Excel:', err);
     res.status(500).json({ success: false, message: 'Gagal membuat file Excel' });
   }
-});
+}
 
-// GET Export Word
-app.get('/api/export/word', async (req, res) => {
+async function handleExportWord(req, res) {
+  if (!verifyExportPin(req, res)) return;
   try {
     const buffer = await generateWordBuffer(db.votes, db);
     const filename = `Berita_Acara_Hasil_Pemilos_SMKN1Magelang_${new Date().toISOString().slice(0, 10)}.docx`;
@@ -770,7 +783,13 @@ app.get('/api/export/word', async (req, res) => {
     console.error('Error generating Word:', err);
     res.status(500).json({ success: false, message: 'Gagal membuat file Word' });
   }
-});
+}
+
+// Protected Export Excel & Word (Requires Admin Password / PIN)
+app.get('/api/export/excel', handleExportExcel);
+app.post('/api/export/excel', handleExportExcel);
+app.get('/api/export/word', handleExportWord);
+app.post('/api/export/word', handleExportWord);
 
 // Serve production built frontend if dist exists (non-Vercel local/VPS mode)
 if (!IS_VERCEL) {

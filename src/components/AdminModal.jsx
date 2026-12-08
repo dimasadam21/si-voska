@@ -4,7 +4,7 @@ import {
   Settings as SettingsIcon, Download, RefreshCw, AlertTriangle,
   CheckCircle, PlusCircle, Trash2, Edit3, Shield, UserX, Award,
   Plus, Upload, Image as ImageIcon, Clock, Search, UserPlus,
-  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, Crop, Sparkles, Camera, Eye
+  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, Crop, Sparkles, Camera, Eye, Lock, Activity
 } from 'lucide-react';
 import {
   isVectorAvatar,
@@ -49,7 +49,16 @@ export default function AdminModal({
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [activeTab, setActiveTab] = useState('quickcount'); // 'quickcount' | 'candidates' | 'voters' | 'export' | 'settings'
+  const [activeTab, setActiveTab] = useState('quickcount'); // 'quickcount' (Live Report DPT) | 'results' (Locked Vote Tallies) | 'candidates' | 'voters' | 'export' | 'settings'
+  const [liveFeedSearch, setLiveFeedSearch] = useState('');
+  const [isResultsUnlocked, setIsResultsUnlocked] = useState(false);
+  const [resultsPinInput, setResultsPinInput] = useState('');
+  const [resultsPinError, setResultsPinError] = useState('');
+  const [isUnlockingResults, setIsUnlockingResults] = useState(false);
+  const [pendingExportAction, setPendingExportAction] = useState(null); // { kind: 'server-excel' | 'server-word' | 'browser-excel' | 'browser-word', label: string }
+  const [exportPinInput, setExportPinInput] = useState('');
+  const [exportPinError, setExportPinError] = useState('');
+  const [isVerifyingExport, setIsVerifyingExport] = useState(false);
 
   // Settings form state
   const [quoteInput, setQuoteInput] = useState(settings?.quote || '');
@@ -168,34 +177,17 @@ export default function AdminModal({
     setTimeout(() => setFeedbackMsg({ type: '', text: '' }), 3500);
   };
 
-  // Handle PIN verification against backend (with localStorage sync for Vercel serverless)
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    const enteredPin = pinInput.trim();
+  // Shared Admin password / PIN verification helper (reused by Login, Results Gate, and Protected Report Downloads)
+  const verifyAdminPassword = async (candidatePin) => {
+    const enteredPin = String(candidatePin || '').trim();
     if (!enteredPin) {
-      setPinError('Masukkan PIN / kata sandi Admin terlebih dahulu.');
-      return;
+      return { ok: false, error: 'Masukkan Password / PIN Admin terlebih dahulu.' };
     }
 
     let localCustomPin = '';
     try {
       localCustomPin = localStorage.getItem('si_voska_admin_pin') || '';
     } catch { }
-
-    setIsLoggingIn(true);
-    setPinError('');
-
-    const applyAuthenticatedState = () => {
-      setIsAuthenticated(true);
-      setPinError('');
-      setPinInput('');
-      setQuoteInput(settings?.quote || '');
-      setQuoteDurationInput(settings?.quoteDuration || 3);
-      setDptInput(settings?.totalDpt || 1789);
-      setElectionTitleInput(settings?.electionTitle || '');
-      setVotingOpenInput(settings?.votingOpen ?? true);
-      setSingleVoteOnlyInput(settings?.singleVoteOnly ?? true);
-    };
 
     try {
       const res = await fetch('/api/admin/login', {
@@ -206,31 +198,79 @@ export default function AdminModal({
       const data = await res.json();
 
       if (data.success) {
-        // On Vercel serverless cold-start, if user already changed PIN locally, block stale default PIN
         if (data.isServerless && localCustomPin && enteredPin !== localCustomPin) {
-          setPinError('Kata sandi / PIN Admin salah. Gunakan kata sandi baru yang telah disimpan.');
-        } else {
-          applyAuthenticatedState();
+          return { ok: false, error: 'Password / PIN Admin salah. Gunakan kata sandi baru yang telah disimpan.' };
         }
-      } else if (data.isServerless && localCustomPin && enteredPin === localCustomPin) {
-        // Serverless container cold-started with default PIN while user has custom PIN in localStorage:
-        // authenticate and re-sync custom PIN to warm server container
-        await onUpdateSettings({ newPin: localCustomPin });
-        applyAuthenticatedState();
-      } else {
-        setPinError('PIN / Kata sandi Admin salah. Silakan coba lagi.');
+        return { ok: true, verifiedPin: enteredPin };
       }
+      if (data.isServerless && localCustomPin && enteredPin === localCustomPin) {
+        await onUpdateSettings({ newPin: localCustomPin });
+        return { ok: true, verifiedPin: enteredPin };
+      }
+      return { ok: false, error: 'Password / PIN Admin salah. Silakan coba lagi.' };
     } catch {
-      // Offline / network fallback check
       const fallbackPin = localCustomPin || settings?.adminPin || 'qulyani';
       if (enteredPin === fallbackPin) {
-        applyAuthenticatedState();
+        return { ok: true, verifiedPin: enteredPin };
+      }
+      return { ok: false, error: 'Password / PIN Admin salah. Silakan coba lagi.' };
+    }
+  };
+
+  // Handle PIN verification against backend (with localStorage sync for Vercel serverless)
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setIsLoggingIn(true);
+    setPinError('');
+
+    try {
+      const check = await verifyAdminPassword(pinInput);
+      if (check.ok) {
+        setIsAuthenticated(true);
+        setIsResultsUnlocked(false);
+        setPinError('');
+        setPinInput('');
+        setQuoteInput(settings?.quote || '');
+        setQuoteDurationInput(settings?.quoteDuration || 3);
+        setDptInput(settings?.totalDpt || 1789);
+        setElectionTitleInput(settings?.electionTitle || '');
+        setVotingOpenInput(settings?.votingOpen ?? true);
+        setSingleVoteOnlyInput(settings?.singleVoteOnly ?? true);
       } else {
-        setPinError('PIN / Kata sandi Admin salah. Silakan coba lagi.');
+        setPinError(check.error);
       }
     } finally {
       setIsLoggingIn(false);
     }
+  };
+
+  // Unlock secret vote tally view using Admin Password
+  const handleUnlockResults = async (e) => {
+    e.preventDefault();
+    setIsUnlockingResults(true);
+    setResultsPinError('');
+    try {
+      const check = await verifyAdminPassword(resultsPinInput);
+      if (check.ok) {
+        setIsResultsUnlocked(true);
+        setResultsPinInput('');
+        setResultsPinError('');
+      } else {
+        setResultsPinError(check.error);
+      }
+    } finally {
+      setIsUnlockingResults(false);
+    }
+  };
+
+  const handleCloseAdminPanel = () => {
+    setIsResultsUnlocked(false);
+    setResultsPinInput('');
+    setResultsPinError('');
+    setPendingExportAction(null);
+    setExportPinInput('');
+    setExportPinError('');
+    onClose();
   };
 
   // Handle saving general settings
@@ -737,15 +777,97 @@ export default function AdminModal({
     }
   };
 
-  // Filtered voters (log suara)
+  const requestProtectedExport = (kind, label) => {
+    setExportPinInput('');
+    setExportPinError('');
+    setPendingExportAction({ kind, label });
+  };
+
+  const triggerProtectedServerDownload = async (endpoint, pin, defaultFilename) => {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin })
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => null);
+      throw new Error(errData?.message || 'Gagal mengunduh dokumen laporan.');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = defaultFilename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleConfirmProtectedExport = async (e) => {
+    e.preventDefault();
+    if (!pendingExportAction) return;
+    setIsVerifyingExport(true);
+    setExportPinError('');
+    try {
+      const check = await verifyAdminPassword(exportPinInput);
+      if (!check.ok) {
+        setExportPinError(check.error);
+        return;
+      }
+
+      const dateTag = new Date().toISOString().slice(0, 10);
+      const { kind } = pendingExportAction;
+      if (kind === 'server-excel') {
+        await triggerProtectedServerDownload(
+          '/api/export/excel',
+          check.verifiedPin,
+          `Laporan_Hasil_Pemilih_SiVoska_SMKN1Magelang_${dateTag}.xlsx`
+        );
+      } else if (kind === 'server-word') {
+        await triggerProtectedServerDownload(
+          '/api/export/word',
+          check.verifiedPin,
+          `Berita_Acara_Hasil_Pemilos_SMKN1Magelang_${dateTag}.docx`
+        );
+      } else if (kind === 'browser-excel') {
+        await handleExportExcel();
+      } else if (kind === 'browser-word') {
+        await handleExportWord();
+      }
+
+      setPendingExportAction(null);
+      setExportPinInput('');
+      showFeedback('Verifikasi berhasil! Dokumen laporan mulai diunduh.');
+    } catch (err) {
+      setExportPinError(err?.message || 'Gagal memverifikasi atau mengunduh laporan.');
+    } finally {
+      setIsVerifyingExport(false);
+    }
+  };
+
+  // Filtered voters (log suara — sembunyikan pencarian nama kandidat saat Hasil Suara terkunci)
   const filteredVotes = votes.filter((v) => {
+    const q = searchTerm.toLowerCase();
     const matchSearch =
-      v.voterName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.voterClass.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.candidateName.toLowerCase().includes(searchTerm.toLowerCase());
+      v.voterName.toLowerCase().includes(q) ||
+      v.voterClass.toLowerCase().includes(q) ||
+      (isResultsUnlocked && v.candidateName.toLowerCase().includes(q));
     const matchClass = classFilter === 'ALL' || v.voterClass.includes(classFilter);
     return matchSearch && matchClass;
   });
+
+  // Live DPT Report feed (newest voters first, NEVER shows candidate choice)
+  const liveFeedVotes = [...votes]
+    .reverse()
+    .filter((v) => {
+      const q = liveFeedSearch.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        String(v.voterName || '').toLowerCase().includes(q) ||
+        String(v.voterClass || '').toLowerCase().includes(q)
+      );
+    });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 lg:p-6 bg-slate-950/85 backdrop-blur-md animate-fade-in">
@@ -787,6 +909,9 @@ export default function AdminModal({
                   type="button"
                   onClick={() => {
                     setIsAuthenticated(false);
+                    setIsResultsUnlocked(false);
+                    setResultsPinInput('');
+                    setResultsPinError('');
                     setPinInput('');
                     setPinError('');
                   }}
@@ -799,7 +924,7 @@ export default function AdminModal({
               </>
             )}
             <button
-              onClick={onClose}
+              onClick={handleCloseAdminPanel}
               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
               title="Tutup Panel Admin"
             >
@@ -864,12 +989,24 @@ export default function AdminModal({
               <button
                 onClick={() => setActiveTab('quickcount')}
                 className={`flex items-center space-x-2 px-3.5 py-2.5 rounded-t-xl text-xs font-bold border-b-2 transition-all whitespace-nowrap ${activeTab === 'quickcount'
+                  ? 'border-emerald-400 text-emerald-300 bg-slate-800/60'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+                  }`}
+              >
+                <Activity className="w-4 h-4" />
+                <span>Live Report Pemilih</span>
+              </button>
+
+              {/* TAB TERSENDIRI: HASIL PEROLEHAN SUARA (TERKUNCI PASSWORD) */}
+              <button
+                onClick={() => setActiveTab('results')}
+                className={`flex items-center space-x-2 px-3.5 py-2.5 rounded-t-xl text-xs font-bold border-b-2 transition-all whitespace-nowrap ${activeTab === 'results'
                   ? 'border-amber-400 text-amber-300 bg-slate-800/60'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
               >
-                <BarChart3 className="w-4 h-4" />
-                <span>Quick Count & Hasil</span>
+                {isResultsUnlocked ? <BarChart3 className="w-4 h-4 text-amber-400" /> : <Lock className="w-3.5 h-3.5 text-amber-400" />}
+                <span>Hasil Perolehan Suara</span>
               </button>
 
               {/* TAB BARU: KELOLA CALON KETUA OSIS & MPK */}
@@ -994,136 +1131,306 @@ export default function AdminModal({
                     </div>
                   </div>
 
-                  {/* Candidate Perolehan Suara Cards (OSIS & MPK) */}
-                  {[
-                    {
-                      key: 'osis',
-                      title: `Perolehan Suara Calon Ketua OSIS (${candidates.length} Kandidat)`,
-                      list: stats?.candidateStats || [],
-                      totalForSection: stats?.totalVotes || 0,
-                      accentColor: 'text-amber-400',
-                      barClass: 'from-amber-500 to-sky-400'
-                    },
-                    {
-                      key: 'mpk',
-                      title: `Perolehan Suara Calon Ketua MPK (${mpkCandidates.length} Kandidat)`,
-                      list: stats?.mpkCandidateStats || [],
-                      totalForSection: (stats?.mpkCandidateStats || []).reduce((sum, x) => sum + (x.count || 0), 0),
-                      accentColor: 'text-sky-400',
-                      barClass: 'from-sky-500 to-cyan-400'
-                    }
-                  ].map((section) => {
-                    const maxCount = section.list.length > 0 ? Math.max(...section.list.map(x => x.count || 0)) : 0;
-                    return (
-                      <div key={section.key} className="pt-2">
-                        <div className="flex items-center justify-between mb-3">
-                          <h4 className={`text-sm font-bold uppercase tracking-wider flex items-center space-x-2 ${section.accentColor}`}>
-                            <Award className="w-4 h-4" />
-                            <span>{section.title}</span>
+                  {/* LIVE REPORT DPT TERBARU (PENGGANTI TAMPILAN PEROLEHAN SUARA LANGSUNG AGAR RAHASIA & ANTI-DOBEL) */}
+                  <div className="rounded-2xl bg-slate-900/85 border border-emerald-500/35 overflow-hidden shadow-lg">
+                    <div className="p-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-emerald-950/40 via-slate-900 to-slate-900">
+                      <div>
+                        <div className="flex items-center space-x-2">
+                          <span className="relative flex h-2.5 w-2.5">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                          </span>
+                          <h4 className="text-sm font-black uppercase tracking-wider text-emerald-300">
+                            Live Report DPT yang Telah Memilih
                           </h4>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCandidateSubTab(section.key);
-                              setActiveTab('candidates');
-                            }}
-                            className="text-xs text-sky-400 hover:text-sky-300 font-semibold flex items-center space-x-1"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span>Kelola Calon {section.key.toUpperCase()}</span>
-                          </button>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-300">
+                            {votes.length} Terkonfirmasi
+                          </span>
                         </div>
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          Menampilkan nama & kelas DPT yang baru selesai memilih secara real-time untuk mencegah penyalahgunaan hak suara ganda. <strong className="text-amber-300">Pilihan kandidat dirahasiakan</strong> — gunakan menu <button type="button" onClick={() => setActiveTab('results')} className="underline text-amber-300 hover:text-amber-200 font-bold">Hasil Perolehan Suara 🔒</button> dengan password admin untuk melihat perolehan suara.
+                        </p>
+                      </div>
 
-                        <div className={`grid grid-cols-1 sm:grid-cols-2 ${section.list.length <= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
-                          {section.list.map((c) => {
-                            const isLeader = section.totalForSection > 0 && c.count === maxCount && c.count > 0;
-                            return (
-                              <div
-                                key={`${section.key}-${c.id}`}
-                                className={`relative rounded-2xl p-4 border transition-all ${isLeader
-                                  ? 'bg-gradient-to-b from-amber-950/40 to-slate-900/90 border-amber-400/60 shadow-glow-gold'
-                                  : 'bg-slate-900/80 border-slate-700/70'
-                                  }`}
-                              >
-                                {isLeader && (
-                                  <div className="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-extrabold text-[10px] uppercase tracking-wider shadow">
-                                    Suara Terbanyak ★
-                                  </div>
-                                )}
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="relative w-48 sm:w-56">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            placeholder="Cari nama / kelas..."
+                            value={liveFeedSearch}
+                            onChange={(e) => setLiveFeedSearch(e.target.value)}
+                            className="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('results')}
+                          className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center space-x-1.5 transition-all whitespace-nowrap"
+                          title="Buka Menu Hasil Perolehan Suara (Memerlukan Password Admin)"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Lihat Hasil Suara</span>
+                        </button>
+                      </div>
+                    </div>
 
-                                <div className="flex items-center space-x-3 mb-3">
-                                  <button
-                                    type="button"
-                                    onClick={() => setViewingPhotoModal({
-                                      src: c.photo,
-                                      title: c.name,
-                                      subtitle: c.className,
-                                      badge: `Calon Ketua ${section.key.toUpperCase()} No. ${c.number}`
-                                    })}
-                                    className={`w-14 h-16 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 hover:border-amber-400/70 flex-shrink-0 transition-colors ${
-                                      isVectorAvatar(c.photo) ? 'flex items-center justify-center p-0.5' : ''
-                                    }`}
-                                    title="Klik untuk View Foto"
-                                  >
-                                    <img
-                                      src={c.photo}
-                                      alt={c.name}
-                                      className={getCandidatePhotoImgClass(c.photo)}
-                                    />
-                                  </button>
-                                  <div className="flex-1 min-w-0">
-                                    <span className={`inline-block px-1.5 py-0.5 text-[10px] font-bold rounded ${section.key === 'mpk' ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'
-                                      }`}>
-                                      No. {c.number}
+                    <div className="max-h-[42vh] overflow-y-auto divide-y divide-slate-800/70">
+                      {liveFeedVotes.length === 0 ? (
+                        <div className="py-10 px-4 text-center text-slate-400 text-xs space-y-1.5">
+                          <Activity className="w-7 h-7 text-slate-600 mx-auto" />
+                          <p className="font-semibold text-slate-300">
+                            {votes.length === 0 ? 'Belum ada pemilih DPT yang masuk.' : 'Tidak ada pemilih yang cocok dengan pencarian.'}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Setiap siswa yang selesai memilih akan langsung muncul di daftar ini secara real-time tanpa menampilkan pilihannya.
+                          </p>
+                        </div>
+                      ) : (
+                        liveFeedVotes.map((v, idx) => {
+                          const ageMs = Date.now() - Date.parse(v.timestamp || '');
+                          const isVeryRecent = idx === 0 || (!Number.isNaN(ageMs) && ageMs < 180000);
+                          return (
+                            <div
+                              key={v.id || idx}
+                              className={`px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
+                                isVeryRecent ? 'bg-emerald-950/25' : 'hover:bg-slate-800/35'
+                              }`}
+                            >
+                              <div className="flex items-center space-x-3 min-w-0 flex-1">
+                                <div className={`w-8 h-8 rounded-xl border flex items-center justify-center flex-shrink-0 ${
+                                  isVeryRecent
+                                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                                    : 'bg-slate-800 border-slate-700 text-emerald-400'
+                                }`}>
+                                  <UserCheck className="w-4 h-4" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center flex-wrap gap-2">
+                                    <span className="font-bold text-white text-xs sm:text-sm truncate">
+                                      {v.voterName}
                                     </span>
-                                    <h5 className="font-bold text-white text-xs truncate">
-                                      {c.name}
-                                    </h5>
-                                    <p className="text-[11px] text-slate-400 truncate">
-                                      {c.className}
-                                    </p>
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                                      {v.voterClass}
+                                    </span>
+                                    {idx === 0 && (
+                                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500 text-slate-950">
+                                        Baru Saja Memilih
+                                      </span>
+                                    )}
                                   </div>
-                                </div>
-
-                                <div className="flex items-baseline justify-between mb-1.5">
-                                  <span className="text-xl font-black text-white font-mono">
-                                    {c.count.toLocaleString('id-ID')} <span className="text-xs font-normal text-slate-400">suara</span>
-                                  </span>
-                                  <span className={`text-base font-extrabold font-mono ${section.accentColor}`}>
-                                    {c.percentage}%
-                                  </span>
-                                </div>
-
-                                <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
-                                  <div
-                                    className={`h-2.5 rounded-full bg-gradient-to-r ${section.barClass} transition-all duration-700`}
-                                    style={{ width: `${c.percentage}%` }}
-                                  ></div>
+                                  <p className="text-[11px] text-slate-400 mt-0.5">
+                                    Waktu: {new Date(v.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} WIB • Pilihan dirahasiakan 🔒
+                                  </p>
                                 </div>
                               </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
 
-                  {/* Seed / Testing Helper */}
-                  <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-                    <div className="text-xs text-slate-400">
-                      <strong className="text-slate-200">Simulasi / Uji Coba:</strong> Ingin mencoba simulasi sebelum hari pemungutan suara resmi dimulai?
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={onSeedVotes}
-                        className="px-3 py-2 rounded-xl bg-sky-950 hover:bg-sky-900 border border-sky-500/40 text-sky-300 text-xs font-semibold flex items-center space-x-1.5 transition-all"
-                      >
-                        <PlusCircle className="w-3.5 h-3.5" />
-                        <span>Isi 16 Sampel Suara</span>
-                      </button>
+                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex-shrink-0">
+                                <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>Telah Memilih</span>
+                              </span>
+                            </div>
+                          );
+                        })
+                      )}
                     </div>
                   </div>
 
+                </div>
+              )}
+
+              {/* ================= TAB KHUSUS: HASIL PEROLEHAN SUARA (DILINDUNGI PASSWORD ADMIN) ================= */}
+              {activeTab === 'results' && (
+                <div className="space-y-6">
+                  {!isResultsUnlocked ? (
+                    <div className="max-w-md mx-auto my-6 p-6 rounded-3xl bg-slate-900/90 border border-amber-500/40 shadow-2xl text-center space-y-4">
+                      <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 mx-auto shadow-glow-gold">
+                        <Lock className="w-7 h-7" />
+                      </div>
+                      <div>
+                        <h4 className="text-lg font-bold text-white font-serif">
+                          Hasil Perolehan Suara Terkunci
+                        </h4>
+                        <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                          Untuk menjaga kerahasiaan suara (Luber Jurdil), masukkan <strong className="text-amber-300">Password / PIN Admin</strong> untuk membuka perolehan suara calon Ketua OSIS & MPK.
+                        </p>
+                      </div>
+
+                      <form onSubmit={handleUnlockResults} className="space-y-3">
+                        <input
+                          type="password"
+                          value={resultsPinInput}
+                          onChange={(e) => setResultsPinInput(e.target.value)}
+                          placeholder="Masukkan Password / PIN Admin"
+                          className="w-full px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-center text-sm text-white placeholder-slate-500 tracking-wider focus:outline-none focus:border-amber-400"
+                          autoFocus
+                        />
+                        {resultsPinError && (
+                          <p className="text-xs text-rose-400 font-semibold">{resultsPinError}</p>
+                        )}
+                        <button
+                          type="submit"
+                          disabled={isUnlockingResults}
+                          className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-60 text-slate-950 font-extrabold text-xs uppercase tracking-wider transition-all shadow-glow-gold"
+                        >
+                          {isUnlockingResults ? 'Memverifikasi Password...' : 'Buka Hasil Perolehan Suara'}
+                        </button>
+                      </form>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="p-3.5 rounded-2xl bg-amber-950/35 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center space-x-2 text-amber-200">
+                          <BarChart3 className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                          <span>
+                            <strong>Hasil Suara Terbuka:</strong> Total {stats.totalVotes.toLocaleString('id-ID')} suara sah ({stats.turnoutPercentage}% partisipasi).
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsResultsUnlocked(false);
+                            setResultsPinInput('');
+                            setResultsPinError('');
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 font-bold flex items-center space-x-1.5 transition-all self-start sm:self-auto"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Kunci & Sembunyikan Hasil</span>
+                        </button>
+                      </div>
+
+                      {/* Candidate Perolehan Suara Cards (OSIS & MPK) */}
+                      {[
+                        {
+                          key: 'osis',
+                          title: `Perolehan Suara Calon Ketua OSIS (${candidates.length} Kandidat)`,
+                          list: stats?.candidateStats || [],
+                          totalForSection: stats?.totalVotes || 0,
+                          accentColor: 'text-amber-400',
+                          barClass: 'from-amber-500 to-sky-400'
+                        },
+                        {
+                          key: 'mpk',
+                          title: `Perolehan Suara Calon Ketua MPK (${mpkCandidates.length} Kandidat)`,
+                          list: stats?.mpkCandidateStats || [],
+                          totalForSection: (stats?.mpkCandidateStats || []).reduce((sum, x) => sum + (x.count || 0), 0),
+                          accentColor: 'text-sky-400',
+                          barClass: 'from-sky-500 to-cyan-400'
+                        }
+                      ].map((section) => {
+                        const maxCount = section.list.length > 0 ? Math.max(...section.list.map(x => x.count || 0)) : 0;
+                        return (
+                          <div key={section.key} className="pt-2">
+                            <div className="flex items-center justify-between mb-3">
+                              <h4 className={`text-sm font-bold uppercase tracking-wider flex items-center space-x-2 ${section.accentColor}`}>
+                                <Award className="w-4 h-4" />
+                                <span>{section.title}</span>
+                              </h4>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCandidateSubTab(section.key);
+                                  setActiveTab('candidates');
+                                }}
+                                className="text-xs text-sky-400 hover:text-sky-300 font-semibold flex items-center space-x-1"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Kelola Calon {section.key.toUpperCase()}</span>
+                              </button>
+                            </div>
+
+                            <div className={`grid grid-cols-1 sm:grid-cols-2 ${section.list.length <= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
+                              {section.list.map((c) => {
+                                const isLeader = section.totalForSection > 0 && c.count === maxCount && c.count > 0;
+                                return (
+                                  <div
+                                    key={`${section.key}-${c.id}`}
+                                    className={`relative rounded-2xl p-4 border transition-all ${isLeader
+                                      ? 'bg-gradient-to-b from-amber-950/40 to-slate-900/90 border-amber-400/60 shadow-glow-gold'
+                                      : 'bg-slate-900/80 border-slate-700/70'
+                                      }`}
+                                  >
+                                    {isLeader && (
+                                      <div className="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-extrabold text-[10px] uppercase tracking-wider shadow">
+                                        Suara Terbanyak ★
+                                      </div>
+                                    )}
+
+                                    <div className="flex items-center space-x-3 mb-3">
+                                      <button
+                                        type="button"
+                                        onClick={() => setViewingPhotoModal({
+                                          src: c.photo,
+                                          title: c.name,
+                                          subtitle: c.className,
+                                          badge: `Calon Ketua ${section.key.toUpperCase()} No. ${c.number}`
+                                        })}
+                                        className={`w-14 h-16 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 hover:border-amber-400/70 flex-shrink-0 transition-colors ${
+                                          isVectorAvatar(c.photo) ? 'flex items-center justify-center p-0.5' : ''
+                                        }`}
+                                        title="Klik untuk View Foto"
+                                      >
+                                        <img
+                                          src={c.photo}
+                                          alt={c.name}
+                                          className={getCandidatePhotoImgClass(c.photo)}
+                                        />
+                                      </button>
+                                      <div className="flex-1 min-w-0">
+                                        <span className={`inline-block px-1.5 py-0.5 text-[10px] font-bold rounded ${section.key === 'mpk' ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'
+                                          }`}>
+                                          No. {c.number}
+                                        </span>
+                                        <h5 className="font-bold text-white text-xs truncate">
+                                          {c.name}
+                                        </h5>
+                                        <p className="text-[11px] text-slate-400 truncate">
+                                          {c.className}
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-baseline justify-between mb-1.5">
+                                      <span className="text-xl font-black text-white font-mono">
+                                        {c.count.toLocaleString('id-ID')} <span className="text-xs font-normal text-slate-400">suara</span>
+                                      </span>
+                                      <span className={`text-base font-extrabold font-mono ${section.accentColor}`}>
+                                        {c.percentage}%
+                                      </span>
+                                    </div>
+
+                                    <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                                      <div
+                                        className={`h-2.5 rounded-full bg-gradient-to-r ${section.barClass} transition-all duration-700`}
+                                        style={{ width: `${c.percentage}%` }}
+                                      ></div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {/* Seed / Testing Helper */}
+                      <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div className="text-xs text-slate-400">
+                          <strong className="text-slate-200">Simulasi / Uji Coba:</strong> Ingin mencoba simulasi sebelum hari pemungutan suara resmi dimulai?
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={onSeedVotes}
+                            className="px-3 py-2 rounded-xl bg-sky-950 hover:bg-sky-900 border border-sky-500/40 text-sky-300 text-xs font-semibold flex items-center space-x-1.5 transition-all"
+                          >
+                            <PlusCircle className="w-3.5 h-3.5" />
+                            <span>Isi 16 Sampel Suara</span>
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -1631,10 +1938,11 @@ export default function AdminModal({
                           </select>
 
                           <button
-                            onClick={handleExportExcel}
+                            type="button"
+                            onClick={() => requestProtectedExport('browser-excel', 'Laporan Excel (.xlsx)')}
                             className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center space-x-1.5 transition-all shadow-sm"
                           >
-                            <FileSpreadsheet className="w-4 h-4" />
+                            <Lock className="w-3.5 h-3.5" />
                             <span>Ekspor Excel</span>
                           </button>
 
@@ -1686,17 +1994,31 @@ export default function AdminModal({
                                       </span>
                                     </td>
                                     <td className="py-3 px-4">
-                                      <span className="font-semibold text-amber-300">
-                                        No. {v.candidateNumber} - {v.candidateName}
-                                      </span>
-                                    </td>
-                                    <td className="py-3 px-4">
-                                      {v.mpkCandidateName ? (
-                                        <span className="font-semibold text-sky-300">
-                                          No. {v.mpkCandidateNumber} - {v.mpkCandidateName}
+                                      {isResultsUnlocked ? (
+                                        <span className="font-semibold text-amber-300">
+                                          No. {v.candidateNumber} - {v.candidateName}
                                         </span>
                                       ) : (
-                                        <span className="text-slate-500">-</span>
+                                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[11px] text-slate-400">
+                                          <Lock className="w-3 h-3 text-amber-400" />
+                                          <span>Dirahasiakan</span>
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      {isResultsUnlocked ? (
+                                        v.mpkCandidateName ? (
+                                          <span className="font-semibold text-sky-300">
+                                            No. {v.mpkCandidateNumber} - {v.mpkCandidateName}
+                                          </span>
+                                        ) : (
+                                          <span className="text-slate-500">-</span>
+                                        )
+                                      ) : (
+                                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[11px] text-slate-400">
+                                          <Lock className="w-3 h-3 text-sky-400" />
+                                          <span>Dirahasiakan</span>
+                                        </span>
                                       )}
                                     </td>
                                     <td className="py-3 px-4 font-mono text-[10px] text-slate-500">
@@ -1888,27 +2210,27 @@ export default function AdminModal({
                         {isServerless ? (
                           <button
                             type="button"
-                            onClick={handleExportExcel}
+                            onClick={() => requestProtectedExport('browser-excel', 'Laporan Excel (.xlsx)')}
                             className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
                           >
-                            <Download className="w-4 h-4" />
+                            <Lock className="w-4 h-4" />
                             <span>Unduh Excel (.xlsx)</span>
                           </button>
                         ) : (
                           <>
-                            <a
-                              href="/api/export/excel"
-                              download
-                              className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
-                            >
-                              <Download className="w-4 h-4" />
-                              <span>Unduh Excel (.xlsx)</span>
-                            </a>
                             <button
                               type="button"
-                              onClick={handleExportExcel}
+                              onClick={() => requestProtectedExport('server-excel', 'Laporan Excel (.xlsx)')}
+                              className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
+                            >
+                              <Lock className="w-4 h-4" />
+                              <span>Unduh Excel (.xlsx)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => requestProtectedExport('browser-excel', 'Laporan Excel Mode Browser (.xlsx)')}
                               className="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold text-xs transition-all"
-                              title="Generate Langsung di Browser"
+                              title="Generate Langsung di Browser (Memerlukan Password Admin)"
                             >
                               Browser Mode
                             </button>
@@ -1957,27 +2279,27 @@ export default function AdminModal({
                         {isServerless ? (
                           <button
                             type="button"
-                            onClick={handleExportWord}
+                            onClick={() => requestProtectedExport('browser-word', 'Berita Acara Word (.docx)')}
                             className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
                           >
-                            <Download className="w-4 h-4" />
+                            <Lock className="w-4 h-4" />
                             <span>Unduh Word (.docx)</span>
                           </button>
                         ) : (
                           <>
-                            <a
-                              href="/api/export/word"
-                              download
-                              className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
-                            >
-                              <Download className="w-4 h-4" />
-                              <span>Unduh Word (.docx)</span>
-                            </a>
                             <button
                               type="button"
-                              onClick={handleExportWord}
+                              onClick={() => requestProtectedExport('server-word', 'Berita Acara Word (.docx)')}
+                              className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center space-x-2 text-center"
+                            >
+                              <Lock className="w-4 h-4" />
+                              <span>Unduh Word (.docx)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => requestProtectedExport('browser-word', 'Berita Acara Word Mode Browser (.docx)')}
                               className="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-sky-400 font-bold text-xs transition-all"
-                              title="Generate Langsung di Browser"
+                              title="Generate Langsung di Browser (Memerlukan Password Admin)"
                             >
                               Browser Mode
                             </button>
@@ -2658,6 +2980,65 @@ export default function AdminModal({
                   className="w-1/2 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-50 text-slate-950 text-xs font-extrabold uppercase tracking-wider transition-all shadow-glow-gold"
                 >
                   {isSavingStudent ? 'Menyimpan...' : (editingStudent ? 'Simpan Perubahan' : 'Tambahkan ke DPT')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL VERIFIKASI PASSWORD UNDUH LAPORAN ================= */}
+      {pendingExportAction && (
+        <div
+          className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md animate-fade-in"
+          onClick={() => setPendingExportAction(null)}
+        >
+          <div
+            className="relative w-full max-w-md glass-panel rounded-3xl p-6 border border-amber-500/50 shadow-2xl text-center space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 mx-auto">
+              <Lock className="w-6 h-6" />
+            </div>
+
+            <div>
+              <h4 className="text-base font-bold text-white font-serif">
+                Verifikasi Password Unduh Dokumen
+              </h4>
+              <p className="text-xs text-slate-400 mt-1">
+                Untuk mengunduh <strong className="text-amber-300">{pendingExportAction.label}</strong>, masukkan Password / PIN Admin demi menjaga kerahasiaan perolehan suara.
+              </p>
+            </div>
+
+            <form onSubmit={handleConfirmProtectedExport} className="space-y-3">
+              <input
+                type="password"
+                value={exportPinInput}
+                onChange={(e) => setExportPinInput(e.target.value)}
+                placeholder="Masukkan Password / PIN Admin"
+                className="w-full px-4 py-3 bg-slate-900 border border-slate-700 rounded-xl text-center text-sm text-white placeholder-slate-500 tracking-wider focus:outline-none focus:border-amber-400"
+                autoFocus
+              />
+
+              {exportPinError && (
+                <p className="text-xs text-rose-400 font-semibold">{exportPinError}</p>
+              )}
+
+              <div className="flex items-center space-x-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setPendingExportAction(null)}
+                  disabled={isVerifyingExport}
+                  className="w-1/2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-all"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isVerifyingExport}
+                  className="w-1/2 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-60 text-slate-950 text-xs font-extrabold uppercase tracking-wider transition-all shadow-glow-gold"
+                >
+                  {isVerifyingExport ? 'Memverifikasi...' : 'Verifikasi & Unduh'}
                 </button>
               </div>
             </form>
