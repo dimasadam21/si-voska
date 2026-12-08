@@ -7,6 +7,29 @@ import multer from 'multer';
 import { defaultData } from './defaultData.js';
 import { defaultStudents } from './studentsData.js';
 import { generateExcelBuffer, generateWordBuffer } from './reportGenerators.js';
+import {
+  isSupabaseActive,
+  getSupabaseStatus,
+  ensureSeeded,
+  sbGetSettings,
+  sbSaveSettings,
+  sbGetCandidates,
+  sbUpsertCandidate,
+  sbUpsertCandidatesForRole,
+  sbDeleteCandidate,
+  sbGetStudents,
+  sbUpsertStudent,
+  sbUpdateStudentAndVotes,
+  sbDeleteStudent,
+  sbReplaceAllStudents,
+  sbInsertStudentsBatch,
+  sbGetVotes,
+  sbInsertVote,
+  sbInsertVotesBatch,
+  sbClearAllVotes,
+  sbDeleteStudentVotes,
+  sbLoadFullState
+} from './supabaseStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,6 +38,9 @@ const projectRoot = path.join(__dirname, '..');
 const app = express();
 const PORT = process.env.PORT || 5000;
 const IS_VERCEL = !!process.env.VERCEL;
+
+const USE_SUPABASE = isSupabaseActive();
+const IS_SERVERLESS_MEMORY = IS_VERCEL && !USE_SUPABASE;
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
@@ -33,8 +59,8 @@ if (!IS_VERCEL) {
   app.use(express.static(path.join(projectRoot, 'public')));
 }
 
-// Configure Multer for custom candidate photo uploads (memory on Vercel, disk locally)
-const storage = IS_VERCEL
+// Configure Multer for custom candidate photo uploads (memory on Vercel or when Supabase is active, disk locally otherwise)
+const storage = (IS_VERCEL || USE_SUPABASE)
   ? multer.memoryStorage()
   : multer.diskStorage({
     destination: (req, file, cb) => cb(null, uploadsDir),
@@ -122,22 +148,70 @@ if (!IS_VERCEL) {
   saveData(db);
 }
 
+function getNextStudentId(studentsList) {
+  let maxNum = 0;
+  for (const s of studentsList || []) {
+    const match = String(s?.id || '').match(/(\d+)$/);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  return `STD-${String(maxNum + 1).padStart(4, '0')}`;
+}
+
+function asyncRoute(handler) {
+  return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+}
+
 // ================= API ROUTES =================
 
+// Health / Sync Status
+app.get('/api/health', asyncRoute(async (req, res) => {
+  const status = getSupabaseStatus();
+  let dbConnected = false;
+  let dbError = null;
+  if (status.active) {
+    try {
+      await ensureSeeded(db);
+      dbConnected = true;
+    } catch (err) {
+      dbError = err.message || 'Gagal terhubung ke Supabase';
+    }
+  }
+  res.json({
+    success: true,
+    supabase: { ...status, dbConnected, dbError },
+    isServerless: IS_SERVERLESS_MEMORY
+  });
+}));
+
 // GET Settings
-app.get('/api/settings', (req, res) => {
+app.get('/api/settings', asyncRoute(async (req, res) => {
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const settings = await sbGetSettings(db.settings);
+    const { adminPin, ...safeSettings } = settings;
+    return res.json({ success: true, settings: safeSettings, isServerless: false });
+  }
   const { adminPin, ...safeSettings } = db.settings;
-  res.json({ success: true, settings: safeSettings, isServerless: IS_VERCEL });
-});
+  res.json({ success: true, settings: safeSettings, isServerless: IS_SERVERLESS_MEMORY });
+}));
 
 // GET Master Student List (DPT) with Voting Status
-app.get('/api/students', (req, res) => {
+app.get('/api/students', asyncRoute(async (req, res) => {
   const q = req.query.q ? req.query.q.toLowerCase() : '';
   const classFilter = req.query.className || '';
   let list = db.students || defaultStudents;
+  let votesList = db.votes || [];
+
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    [list, votesList] = await Promise.all([sbGetStudents(), sbGetVotes()]);
+  }
 
   // Compute hasVoted set for fast lookup
-  const votedKeySet = new Set((db.votes || []).map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`));
+  const votedKeySet = new Set(votesList.map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`));
 
   let enriched = list.map(s => ({
     ...s,
@@ -156,11 +230,11 @@ app.get('/api/students', (req, res) => {
     enriched = enriched.filter(s => s.className.toLowerCase().includes(classFilter.toLowerCase()));
   }
 
-  res.json({ success: true, count: enriched.length, totalDpt: db.students.length, students: enriched, isServerless: IS_VERCEL });
-});
+  res.json({ success: true, count: enriched.length, totalDpt: list.length, students: enriched, isServerless: IS_SERVERLESS_MEMORY });
+}));
 
 // POST Add Student to DPT
-app.post('/api/students', (req, res) => {
+app.post('/api/students', asyncRoute(async (req, res) => {
   const { name, className, nis } = req.body;
   if (!name || !name.trim() || !className || !className.trim()) {
     return res.status(400).json({ success: false, message: 'Nama dan kelas pemilih wajib diisi' });
@@ -168,6 +242,27 @@ app.post('/api/students', (req, res) => {
 
   const trimmedName = name.trim();
   const trimmedClass = className.trim();
+
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const [studentsList, settings] = await Promise.all([sbGetStudents(), sbGetSettings(db.settings)]);
+    const exists = studentsList.some(s =>
+      s.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
+      s.className.trim().toLowerCase() === trimmedClass.toLowerCase()
+    );
+    if (exists) {
+      return res.status(400).json({ success: false, message: `Siswa ${trimmedName} (${trimmedClass}) sudah ada di DPT` });
+    }
+    const newStudent = {
+      id: getNextStudentId(studentsList),
+      name: trimmedName,
+      className: trimmedClass,
+      nis: nis ? nis.trim() : ''
+    };
+    await sbUpsertStudent(newStudent);
+    await sbSaveSettings({ ...settings, totalDpt: studentsList.length + 1 });
+    return res.json({ success: true, student: newStudent, isServerless: false, message: 'Pemilih berhasil ditambahkan ke DPT' });
+  }
 
   // Check duplicate
   const exists = db.students.some(s =>
@@ -179,7 +274,7 @@ app.post('/api/students', (req, res) => {
   }
 
   const newStudent = {
-    id: `STD-${String(db.students.length + 1).padStart(4, '0')}`,
+    id: getNextStudentId(db.students),
     name: trimmedName,
     className: trimmedClass,
     nis: nis ? nis.trim() : ''
@@ -189,21 +284,38 @@ app.post('/api/students', (req, res) => {
   db.settings.totalDpt = db.students.length;
   saveData(db);
 
-  res.json({ success: true, student: newStudent, message: 'Pemilih berhasil ditambahkan ke DPT' });
-});
+  res.json({ success: true, student: newStudent, isServerless: IS_SERVERLESS_MEMORY, message: 'Pemilih berhasil ditambahkan ke DPT' });
+}));
 
 // PUT Edit Student in DPT
-app.put('/api/students/:id', (req, res) => {
+app.put('/api/students/:id', asyncRoute(async (req, res) => {
   const { id } = req.params;
   const { name, className, nis } = req.body;
+
+  if (!name || !name.trim() || !className || !className.trim()) {
+    return res.status(400).json({ success: false, message: 'Nama dan kelas pemilih wajib diisi' });
+  }
+
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const studentsList = await sbGetStudents();
+    const current = studentsList.find(s => String(s.id) === String(id));
+    if (!current) {
+      return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
+    }
+    const updated = {
+      ...current,
+      name: name.trim(),
+      className: className.trim(),
+      nis: nis !== undefined ? String(nis).trim() : current.nis
+    };
+    await sbUpdateStudentAndVotes(updated, current.name, current.className);
+    return res.json({ success: true, student: updated, isServerless: false, message: 'Data pemilih berhasil diperbarui' });
+  }
 
   const idx = db.students.findIndex(s => String(s.id) === String(id));
   if (idx === -1) {
     return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
-  }
-
-  if (!name || !name.trim() || !className || !className.trim()) {
-    return res.status(400).json({ success: false, message: 'Nama dan kelas pemilih wajib diisi' });
   }
 
   const oldName = db.students[idx].name;
@@ -227,12 +339,25 @@ app.put('/api/students/:id', (req, res) => {
   }
 
   saveData(db);
-  res.json({ success: true, student: db.students[idx], message: 'Data pemilih berhasil diperbarui' });
-});
+  res.json({ success: true, student: db.students[idx], isServerless: IS_SERVERLESS_MEMORY, message: 'Data pemilih berhasil diperbarui' });
+}));
 
 // DELETE Student from DPT
-app.delete('/api/students/:id', (req, res) => {
+app.delete('/api/students/:id', asyncRoute(async (req, res) => {
   const { id } = req.params;
+
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const [studentsList, settings] = await Promise.all([sbGetStudents(), sbGetSettings(db.settings)]);
+    const target = studentsList.find(s => String(s.id) === String(id));
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
+    }
+    await sbDeleteStudent(id);
+    await sbSaveSettings({ ...settings, totalDpt: Math.max(0, studentsList.length - 1) });
+    return res.json({ success: true, deleted: target, isServerless: false, message: `Pemilih ${target.name} berhasil dihapus dari DPT` });
+  }
+
   const idx = db.students.findIndex(s => String(s.id) === String(id));
   if (idx === -1) {
     return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
@@ -242,11 +367,11 @@ app.delete('/api/students/:id', (req, res) => {
   db.settings.totalDpt = db.students.length;
   saveData(db);
 
-  res.json({ success: true, deleted, isServerless: IS_VERCEL, message: `Pemilih ${deleted.name} berhasil dihapus dari DPT` });
-});
+  res.json({ success: true, deleted, isServerless: IS_SERVERLESS_MEMORY, message: `Pemilih ${deleted.name} berhasil dihapus dari DPT` });
+}));
 
 // POST Import DPT Students from Excel (.xlsx / .xls / .csv)
-app.post('/api/students/import', (req, res) => {
+app.post('/api/students/import', asyncRoute(async (req, res) => {
   const { students: incoming, mode = 'merge' } = req.body;
   if (!Array.isArray(incoming) || incoming.length === 0) {
     return res.status(400).json({ success: false, message: 'Data siswa dari file Excel kosong atau format kolom tidak sesuai' });
@@ -272,83 +397,174 @@ app.post('/api/students/import', (req, res) => {
   let addedCount = 0;
   let updatedCount = 0;
   let skippedCount = 0;
+  let finalStudents = [];
+  let votesList = db.votes || [];
 
-  if (mode === 'replace') {
-    db.students = normalizedRows.map((row, idx) => ({
-      id: `STD-${String(idx + 1).padStart(4, '0')}`,
-      name: row.name,
-      className: row.className,
-      nis: row.nis
-    }));
-    addedCount = db.students.length;
-  } else {
-    const existingMap = new Map();
-    (db.students || []).forEach((s) => {
-      const key = `${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`;
-      existingMap.set(key, s);
-    });
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const [existingStudents, currentVotes, currentSettings] = await Promise.all([
+      sbGetStudents(),
+      sbGetVotes(),
+      sbGetSettings(db.settings)
+    ]);
+    votesList = currentVotes;
 
-    let nextIndex = (db.students || []).length + 1;
-    for (const row of normalizedRows) {
-      const key = `${row.name.toLowerCase()}__${row.className.toLowerCase()}`;
-      const existing = existingMap.get(key);
-      if (existing) {
-        if (row.nis && !existing.nis) {
-          existing.nis = row.nis;
-          updatedCount++;
+    if (mode === 'replace') {
+      finalStudents = normalizedRows.map((row, idx) => ({
+        id: `STD-${String(idx + 1).padStart(4, '0')}`,
+        name: row.name,
+        className: row.className,
+        nis: row.nis
+      }));
+      addedCount = finalStudents.length;
+      await sbReplaceAllStudents(finalStudents);
+    } else {
+      finalStudents = [...existingStudents];
+      const existingMap = new Map();
+      finalStudents.forEach((s) => {
+        const key = `${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`;
+        existingMap.set(key, s);
+      });
+
+      const changedRows = [];
+      let nextNum = (() => {
+        const idStr = getNextStudentId(finalStudents);
+        return parseInt(idStr.replace('STD-', ''), 10) || 1;
+      })();
+
+      for (const row of normalizedRows) {
+        const key = `${row.name.toLowerCase()}__${row.className.toLowerCase()}`;
+        const existing = existingMap.get(key);
+        if (existing) {
+          if (row.nis && !existing.nis) {
+            existing.nis = row.nis;
+            changedRows.push(existing);
+            updatedCount++;
+          } else {
+            skippedCount++;
+          }
         } else {
-          skippedCount++;
+          const newStudent = {
+            id: `STD-${String(nextNum++).padStart(4, '0')}`,
+            name: row.name,
+            className: row.className,
+            nis: row.nis
+          };
+          finalStudents.push(newStudent);
+          existingMap.set(key, newStudent);
+          changedRows.push(newStudent);
+          addedCount++;
         }
-      } else {
-        const newStudent = {
-          id: `STD-${String(nextIndex++).padStart(4, '0')}`,
-          name: row.name,
-          className: row.className,
-          nis: row.nis
-        };
-        db.students.push(newStudent);
-        existingMap.set(key, newStudent);
-        addedCount++;
+      }
+      if (changedRows.length > 0) {
+        await sbInsertStudentsBatch(changedRows);
       }
     }
+
+    await sbSaveSettings({ ...currentSettings, totalDpt: finalStudents.length });
+  } else {
+    if (mode === 'replace') {
+      db.students = normalizedRows.map((row, idx) => ({
+        id: `STD-${String(idx + 1).padStart(4, '0')}`,
+        name: row.name,
+        className: row.className,
+        nis: row.nis
+      }));
+      addedCount = db.students.length;
+    } else {
+      const existingMap = new Map();
+      (db.students || []).forEach((s) => {
+        const key = `${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`;
+        existingMap.set(key, s);
+      });
+
+      let nextIndex = parseInt(getNextStudentId(db.students).replace('STD-', ''), 10) || 1;
+      for (const row of normalizedRows) {
+        const key = `${row.name.toLowerCase()}__${row.className.toLowerCase()}`;
+        const existing = existingMap.get(key);
+        if (existing) {
+          if (row.nis && !existing.nis) {
+            existing.nis = row.nis;
+            updatedCount++;
+          } else {
+            skippedCount++;
+          }
+        } else {
+          const newStudent = {
+            id: `STD-${String(nextIndex++).padStart(4, '0')}`,
+            name: row.name,
+            className: row.className,
+            nis: row.nis
+          };
+          db.students.push(newStudent);
+          existingMap.set(key, newStudent);
+          addedCount++;
+        }
+      }
+    }
+
+    db.settings.totalDpt = db.students.length;
+    saveData(db);
+    finalStudents = db.students;
   }
 
-  db.settings.totalDpt = db.students.length;
-  saveData(db);
-
-  const votedKeySet = new Set((db.votes || []).map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`));
-  const enriched = db.students.map(s => ({
+  const votedKeySet = new Set(votesList.map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`));
+  const enriched = finalStudents.map(s => ({
     ...s,
     hasVoted: votedKeySet.has(`${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`)
   }));
 
   res.json({
     success: true,
-    isServerless: IS_VERCEL,
+    isServerless: IS_SERVERLESS_MEMORY,
     addedCount,
     updatedCount,
     skippedCount,
-    totalDpt: db.students.length,
+    totalDpt: finalStudents.length,
     students: enriched,
     message: mode === 'replace'
       ? `Berhasil mengganti seluruh DPT dengan ${addedCount} siswa dari Excel.`
       : `Impor selesai: ${addedCount} siswa baru ditambahkan${updatedCount ? `, ${updatedCount} NIS diperbarui` : ''}${skippedCount ? `, ${skippedCount} duplikat dilewati` : ''}.`
   });
-});
+}));
 
 // POST Verify Admin PIN
-app.post('/api/admin/login', (req, res) => {
+app.post('/api/admin/login', asyncRoute(async (req, res) => {
   const { pin } = req.body;
-  if (String(pin || '').trim() === String(db.settings.adminPin || 'qulyani').trim()) {
-    res.json({ success: true, token: 'authenticated-skanisa-admin', isServerless: IS_VERCEL });
-  } else {
-    res.status(401).json({ success: false, message: 'PIN Admin tidak valid', isServerless: IS_VERCEL });
+  let activePin = db.settings.adminPin;
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const settings = await sbGetSettings(db.settings);
+    activePin = settings.adminPin;
   }
-});
+  if (String(pin || '').trim() === String(activePin || 'qulyani').trim()) {
+    res.json({ success: true, token: 'authenticated-skanisa-admin', isServerless: IS_SERVERLESS_MEMORY });
+  } else {
+    res.status(401).json({ success: false, message: 'PIN Admin tidak valid', isServerless: IS_SERVERLESS_MEMORY });
+  }
+}));
 
 // POST Update Settings (e.g. quote, totalDpt, etc.)
-app.post('/api/settings', (req, res) => {
+app.post('/api/settings', asyncRoute(async (req, res) => {
   const { quote, totalDpt, electionTitle, votingOpen, singleVoteOnly, newPin, quoteDuration } = req.body;
+
+  if (isSupabaseActive()) {
+    await ensureSeeded(db);
+    const nextSettings = await sbGetSettings(db.settings);
+    if (quote !== undefined) nextSettings.quote = quote;
+    if (quoteDuration !== undefined) nextSettings.quoteDuration = Math.max(1, parseInt(quoteDuration, 10) || 3);
+    if (totalDpt !== undefined) nextSettings.totalDpt = parseInt(totalDpt, 10) || nextSettings.totalDpt;
+    if (electionTitle !== undefined) nextSettings.electionTitle = electionTitle;
+    if (votingOpen !== undefined) nextSettings.votingOpen = Boolean(votingOpen);
+    if (singleVoteOnly !== undefined) nextSettings.singleVoteOnly = Boolean(singleVoteOnly);
+    if (newPin && String(newPin).trim().length >= 1) {
+      nextSettings.adminPin = String(newPin).trim();
+    }
+    await sbSaveSettings(nextSettings);
+    const { adminPin, ...safeSettings } = nextSettings;
+    return res.json({ success: true, settings: safeSettings, isServerless: false, message: 'Pengaturan berhasil disimpan' });
+  }
+
   if (quote !== undefined) db.settings.quote = quote;
   if (quoteDuration !== undefined) db.settings.quoteDuration = Math.max(1, parseInt(quoteDuration, 10) || 3);
   if (totalDpt !== undefined) db.settings.totalDpt = parseInt(totalDpt, 10) || db.settings.totalDpt;
@@ -361,19 +577,50 @@ app.post('/api/settings', (req, res) => {
 
   saveData(db);
   const { adminPin, ...safeSettings } = db.settings;
-  res.json({ success: true, settings: safeSettings, isServerless: IS_VERCEL, message: 'Pengaturan berhasil disimpan' });
-});
+  res.json({ success: true, settings: safeSettings, isServerless: IS_SERVERLESS_MEMORY, message: 'Pengaturan berhasil disimpan' });
+}));
 
 // Shared helper to register CRUD endpoints for OSIS and MPK candidate lists
 function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
-  app.get(basePath, (req, res) => {
-    res.json({ success: true, candidates: db[listKey] || [], isServerless: IS_VERCEL });
-  });
+  const role = listKey === 'mpkCandidates' ? 'mpk' : 'osis';
 
-  app.post(basePath, (req, res) => {
+  app.get(basePath, asyncRoute(async (req, res) => {
+    if (isSupabaseActive()) {
+      await ensureSeeded(db);
+      const list = await sbGetCandidates(role);
+      return res.json({ success: true, candidates: list, isServerless: false });
+    }
+    res.json({ success: true, candidates: db[listKey] || [], isServerless: IS_SERVERLESS_MEMORY });
+  }));
+
+  app.post(basePath, asyncRoute(async (req, res) => {
     const { name, className, motto, vision, mission, photo, color } = req.body;
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: `Nama ${roleLabel} wajib diisi` });
+    }
+
+    if (isSupabaseActive()) {
+      await ensureSeeded(db);
+      const list = await sbGetCandidates(role);
+      const nextId = list.length > 0 ? Math.max(...list.map(c => c.id)) + 1 : 1;
+      const formattedNum = String(list.length + 1).padStart(2, '0');
+      const newCandidate = {
+        id: nextId,
+        number: formattedNum,
+        name: name.trim(),
+        className: className ? className.trim() : 'XI SMKN 1 Magelang',
+        motto: motto ? motto.trim() : 'Maju Bersama SKANISA',
+        vision: vision ? vision.trim() : `Mewujudkan ${roleLabel.includes('MPK') ? 'MPK' : 'OSIS'} SMKN 1 Magelang yang berprestasi dan berkarakter.`,
+        mission: Array.isArray(mission) && mission.length > 0 ? mission : [
+          'Meningkatkan kegiatan kesiswaan yang positif dan kreatif.',
+          'Menjalin komunikasi yang harmonis antarsiswa dan sekolah.'
+        ],
+        photo: photo || defaultPhotos[(nextId - 1) % defaultPhotos.length],
+        color: color || '#f59e0b'
+      };
+      await sbUpsertCandidate(role, newCandidate);
+      const nextList = [...list, newCandidate];
+      return res.json({ success: true, candidate: newCandidate, candidates: nextList, isServerless: false, message: `${roleLabel} berhasil ditambahkan` });
     }
 
     const list = db[listKey] || (db[listKey] = []);
@@ -397,18 +644,38 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
 
     list.push(newCandidate);
     saveData(db);
-    res.json({ success: true, candidate: newCandidate, candidates: list, isServerless: IS_VERCEL, message: `${roleLabel} berhasil ditambahkan` });
-  });
+    res.json({ success: true, candidate: newCandidate, candidates: list, isServerless: IS_SERVERLESS_MEMORY, message: `${roleLabel} berhasil ditambahkan` });
+  }));
 
-  app.post(`${basePath}/:id`, (req, res) => {
+  app.post(`${basePath}/:id`, asyncRoute(async (req, res) => {
     const id = parseInt(req.params.id, 10);
+    const { name, className, motto, vision, mission, photo, color, number } = req.body;
+
+    if (isSupabaseActive()) {
+      await ensureSeeded(db);
+      const list = await sbGetCandidates(role);
+      const candidate = list.find(c => c.id === id);
+      if (!candidate) {
+        return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
+      }
+      if (name) candidate.name = name.trim();
+      if (number) candidate.number = String(number).padStart(2, '0');
+      if (className) candidate.className = className.trim();
+      if (motto !== undefined) candidate.motto = motto.trim();
+      if (vision !== undefined) candidate.vision = vision.trim();
+      if (Array.isArray(mission)) candidate.mission = mission;
+      if (photo) candidate.photo = photo;
+      if (color) candidate.color = color;
+      await sbUpsertCandidate(role, candidate);
+      return res.json({ success: true, candidate, candidates: list, isServerless: false, message: 'Data calon berhasil diperbarui' });
+    }
+
     const list = db[listKey] || [];
     const candidate = list.find(c => c.id === id);
     if (!candidate) {
       return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
     }
 
-    const { name, className, motto, vision, mission, photo, color, number } = req.body;
     if (name) candidate.name = name.trim();
     if (number) candidate.number = String(number).padStart(2, '0');
     if (className) candidate.className = className.trim();
@@ -419,11 +686,31 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
     if (color) candidate.color = color;
 
     saveData(db);
-    res.json({ success: true, candidate, candidates: list, isServerless: IS_VERCEL, message: 'Data calon berhasil diperbarui' });
-  });
+    res.json({ success: true, candidate, candidates: list, isServerless: IS_SERVERLESS_MEMORY, message: 'Data calon berhasil diperbarui' });
+  }));
 
-  app.delete(`${basePath}/:id`, (req, res) => {
+  app.delete(`${basePath}/:id`, asyncRoute(async (req, res) => {
     const id = parseInt(req.params.id, 10);
+
+    if (isSupabaseActive()) {
+      await ensureSeeded(db);
+      const list = await sbGetCandidates(role);
+      const index = list.findIndex(c => c.id === id);
+      if (index === -1) {
+        return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
+      }
+      if (list.length <= 1) {
+        return res.status(400).json({ success: false, message: `Minimal harus ada 1 ${roleLabel.toLowerCase()}` });
+      }
+      const deleted = list.splice(index, 1)[0];
+      list.forEach((c, idx) => {
+        c.number = String(idx + 1).padStart(2, '0');
+      });
+      await sbDeleteCandidate(role, id);
+      await sbUpsertCandidatesForRole(role, list);
+      return res.json({ success: true, candidates: list, isServerless: false, message: `${roleLabel} nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
+    }
+
     const list = db[listKey] || [];
     const index = list.findIndex(c => c.id === id);
     if (index === -1) {
@@ -440,8 +727,8 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
     });
 
     saveData(db);
-    res.json({ success: true, candidates: list, isServerless: IS_VERCEL, message: `${roleLabel} nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
-  });
+    res.json({ success: true, candidates: list, isServerless: IS_SERVERLESS_MEMORY, message: `${roleLabel} nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
+  }));
 }
 
 registerCandidateRoutes('/api/candidates', 'candidates', 'Calon Ketua OSIS', [
