@@ -97,7 +97,7 @@ function settingsFromRow(row, fallback = {}) {
     adminPin: row.admin_pin ?? fallback.adminPin ?? 'qulyani',
     votingOpen: row.voting_open ?? fallback.votingOpen ?? true,
     singleVoteOnly: row.single_vote_only ?? fallback.singleVoteOnly ?? true,
-    academicYear: row.academic_year ?? fallback.academicYear ?? '2024/2025',
+    academicYear: row.academic_year ?? fallback.academicYear ?? '2026/2027',
     electionTitle: row.election_title ?? fallback.electionTitle ?? 'Pemilihan Ketua OSIS'
   };
 }
@@ -114,7 +114,7 @@ function settingsToRow(s) {
     admin_pin: String(s.adminPin || 'qulyani').trim(),
     voting_open: Boolean(s.votingOpen),
     single_vote_only: s.singleVoteOnly !== false,
-    academic_year: s.academicYear || '2024/2025',
+    academic_year: s.academicYear || '2026/2027',
     election_title: s.electionTitle || 'Pemilihan Ketua OSIS',
     updated_at: new Date().toISOString()
   };

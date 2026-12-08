@@ -189,7 +189,7 @@ export function exportVotesToExcel(votes, stats, settings) {
   // Sheet 1: Rekapitulasi Hasil
   const summaryData = [
     ['REKAPITULASI HASIL SUARA PEMILOS - SMKN 1 MAGELANG'],
-    [`Sistem Voting SKANISA (Si Voska) - Tahun Ajaran ${settings?.academicYear || '2024/2025'}`],
+    [`Sistem Voting SKANISA (Si Voska) - Tahun Ajaran ${settings?.academicYear || '2026/2027'}`],
     [`Waktu Unduh: ${formatIndonesianDate(new Date())}`],
     [],
     ['STATISTIK PARTISIPASI PEMILIH', '', '', '', ''],
@@ -323,7 +323,7 @@ export async function exportReportToWord(votes, stats, settings) {
       spacing: { after: 180 },
       children: [
         new TextRun({
-          text: `SISTEM VOTING SKANISA (SI VOSKA) - TAHUN AJARAN ${settings?.academicYear || '2024/2025'}`,
+          text: `SISTEM VOTING SKANISA (SI VOSKA) - TAHUN AJARAN ${settings?.academicYear || '2026/2027'}`,
           font: "Times New Roman",
           size: 22,
           bold: true
@@ -348,7 +348,7 @@ export async function exportReportToWord(votes, stats, settings) {
           bold: true
         }),
         new TextRun({
-          text: ` untuk Pemilihan Ketua OSIS SMK Negeri 1 Magelang Periode ${settings?.academicYear || '2024/2025'} berasaskan Langsung, Umum, Bebas, Rahasia, Jujur, dan Adil (Luber Jurdil) dengan hasil rekapitulasi sebagai berikut:`,
+          text: ` untuk Pemilihan Ketua OSIS SMK Negeri 1 Magelang Periode ${settings?.academicYear || '2026/2027'} berasaskan Langsung, Umum, Bebas, Rahasia, Jujur, dan Adil (Luber Jurdil) dengan hasil rekapitulasi sebagai berikut:`,
           font: "Times New Roman",
           size: 22
         })
@@ -558,7 +558,7 @@ export async function exportReportToWord(votes, stats, settings) {
         new TableRow({
           children: [
             createHighlightCell("Keputusan Akhir", 30),
-            createHighlightValue(`Dinyatakan RESMI sebagai KETUA OSIS SMK NEGERI 1 MAGELANG PERIODE ${settings?.academicYear || '2024/2025'}.`, 70, true)
+            createHighlightValue(`Dinyatakan RESMI sebagai KETUA OSIS SMK NEGERI 1 MAGELANG PERIODE ${settings?.academicYear || '2026/2027'}.`, 70, true)
           ]
         }),
         ...(sortedMpkCandidates.length > 0 ? [

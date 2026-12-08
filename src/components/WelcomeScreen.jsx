@@ -175,7 +175,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
           </h2>
 
           <p className="text-xs text-slate-300 font-medium">
-            SMK Negeri 1 Magelang • Periode 2024/2025
+            SMK Negeri 1 Magelang • Periode {settings?.academicYear || '2026/2027'}
           </p>
 
           <p className="text-[11px] sm:text-xs text-slate-400 max-w-md mx-auto leading-relaxed mt-1 mb-3">

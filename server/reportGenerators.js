@@ -141,7 +141,7 @@ export function generateExcelBuffer(votes, db) {
   // Sheet 1: Rekapitulasi Hasil
   const summaryData = [
     ['REKAPITULASI HASIL SUARA PEMILOS - SMKN 1 MAGELANG'],
-    [`Sistem Voting SKANISA (Si Voska) - Tahun Ajaran ${db.settings?.academicYear || '2024/2025'}`],
+    [`Sistem Voting SKANISA (Si Voska) - Tahun Ajaran ${db.settings?.academicYear || '2026/2027'}`],
     [`Waktu Unduh: ${new Date().toLocaleString('id-ID')} WIB`],
     [],
     ['STATISTIK PARTISIPASI PEMILIH', '', '', '', ''],
@@ -295,7 +295,7 @@ export async function generateWordBuffer(votes, db) {
       alignment: AlignmentType.CENTER,
       spacing: { after: 180 },
       children: [
-        new TextRun({ text: `SISTEM VOTING SKANISA (SI VOSKA) - TAHUN AJARAN ${db.settings?.academicYear || '2024/2025'}`, font: "Times New Roman", size: 22, bold: true })
+        new TextRun({ text: `SISTEM VOTING SKANISA (SI VOSKA) - TAHUN AJARAN ${db.settings?.academicYear || '2026/2027'}`, font: "Times New Roman", size: 22, bold: true })
       ]
     }),
 
@@ -311,7 +311,7 @@ export async function generateWordBuffer(votes, db) {
         }),
         new TextRun({ text: "Si Voska (Sistem Voting SKANISA)", font: "Times New Roman", size: 22, bold: true }),
         new TextRun({
-          text: ` untuk Pemilihan Ketua OSIS SMK Negeri 1 Magelang Periode ${db.settings?.academicYear || '2024/2025'} berasaskan Langsung, Umum, Bebas, Rahasia, Jujur, dan Adil (Luber Jurdil) dengan hasil rekapitulasi sebagai berikut:`,
+          text: ` untuk Pemilihan Ketua OSIS SMK Negeri 1 Magelang Periode ${db.settings?.academicYear || '2026/2027'} berasaskan Langsung, Umum, Bebas, Rahasia, Jujur, dan Adil (Luber Jurdil) dengan hasil rekapitulasi sebagai berikut:`,
           font: "Times New Roman",
           size: 22
         })
@@ -492,7 +492,7 @@ export async function generateWordBuffer(votes, db) {
         new TableRow({
           children: [
             createHighlightCell("Keputusan Akhir", 30),
-            createHighlightValue(`Dinyatakan RESMI sebagai KETUA OSIS SMK NEGERI 1 MAGELANG PERIODE ${db.settings?.academicYear || '2024/2025'}.`, 70, true)
+            createHighlightValue(`Dinyatakan RESMI sebagai KETUA OSIS SMK NEGERI 1 MAGELANG PERIODE ${db.settings?.academicYear || '2026/2027'}.`, 70, true)
           ]
         }),
         ...(sortedMpkCandidates.length > 0 ? [

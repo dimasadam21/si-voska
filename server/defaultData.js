@@ -9,7 +9,7 @@ export const defaultData = {
     adminPin: "qulyani",
     votingOpen: true,
     singleVoteOnly: true,
-    academicYear: "2024/2025",
+    academicYear: "2026/2027",
     electionTitle: "Pemilihan Ketua OSIS"
   },
   candidates: [
