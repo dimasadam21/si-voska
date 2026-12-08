@@ -892,8 +892,15 @@ export async function parseDptExcelFile(file) {
       if (foundNameIdx !== -1) {
         headerIdx = r;
         nameCol = foundNameIdx;
-        classCol = row.findIndex((h) => h.includes('kelas') || h.includes('rombel') || h === 'class');
-        nisCol = row.findIndex((h) => h === 'nis' || h.includes('nisn') || h.includes('induk'));
+        classCol = row.findIndex((h) =>
+          h.includes('kelas') || h.includes('rombel') || h === 'class' ||
+          h.includes('jabatan') || h.includes('unit') || h.includes('bagian') ||
+          h.includes('status') || h.includes('keterangan') || h.includes('kelompok')
+        );
+        nisCol = row.findIndex((h) =>
+          h === 'nis' || h.includes('nisn') || h.includes('induk') ||
+          h === 'nip' || h.includes('nip') || h.includes('nuptk')
+        );
         break;
       }
     }

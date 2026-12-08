@@ -51,10 +51,10 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
     setErrorMsg('');
 
     if (query.trim().length >= 1) {
-      const qLower = query.trim().toLowerCase();
+      const qLower = query.trim().replace(/\s+/g, ' ').toLowerCase();
       const matched = students.filter(s =>
-        s.name.toLowerCase().includes(qLower) ||
-        (s.className && s.className.toLowerCase().includes(qLower)) ||
+        String(s.name || '').replace(/\s+/g, ' ').toLowerCase().includes(qLower) ||
+        (s.className && String(s.className).replace(/\s+/g, ' ').toLowerCase().includes(qLower)) ||
         (s.nis && String(s.nis).toLowerCase().includes(qLower))
       ).slice(0, 25); // top 25 suggestions
 
@@ -62,7 +62,7 @@ export default function WelcomeScreen({ onStartVoting, votingOpen, settings, stu
       setShowDropdown(matched.length > 0);
 
       // Check if exact match
-      const exact = students.find(s => s.name.trim().toLowerCase() === qLower);
+      const exact = students.find(s => String(s.name || '').replace(/\s+/g, ' ').trim().toLowerCase() === qLower);
       if (exact) {
         setSelectedStudent(exact);
       } else {
