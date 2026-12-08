@@ -1062,16 +1062,6 @@ export default function AdminModal({
               {activeTab === 'quickcount' && (
                 <div className="space-y-6">
 
-                  {isServerless && (
-                    <div className="p-3.5 rounded-2xl bg-sky-950/50 border border-sky-500/35 text-xs text-sky-200 flex items-start space-x-2.5">
-                      <Shield className="w-4 h-4 text-sky-400 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold text-white">Mode Vercel Serverless Aktif: </span>
-                        suara & perubahan data langsung tersimpan pada browser/perangkat ini. Untuk menyinkronkan suara dari banyak HP/komputer sekaligus secara real-time, hubungkan database cloud (Supabase / Neon Postgres / Firebase) atau jalankan server lokal sekolah (<code className="text-sky-300">npm start</code>).
-                      </div>
-                    </div>
-                  )}
-
                   {/* Top 4 Metric Cards */}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4">
