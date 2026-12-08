@@ -68,10 +68,10 @@ export default function VotingScreen({
             : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 w-full gap-2 sm:gap-2.5';
 
   return (
-    <div className="h-full w-full px-1.5 sm:px-2.5 py-1.5 flex flex-col justify-between overflow-hidden">
+    <div className="h-full w-full px-1.5 sm:px-2.5 py-1 flex flex-col justify-between overflow-hidden">
 
       {/* ================= PROMINENT HEADER BAR WITH STAGE TITLE ================= */}
-      <div className="flex-shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
+      <div className="flex-shrink-0 flex items-center justify-between gap-2 pb-1 border-b border-slate-800/80">
 
         {/* Back Button */}
         <button
@@ -134,80 +134,88 @@ export default function VotingScreen({
 
       </div>
 
-      {/* ================= KOTAK KANDIDAT (FULL LEBAR LAYAR KIRI-KANAN & PROPORSIONAL) ================= */}
-      <div className={`flex-1 min-h-0 my-1 sm:my-1.5 grid ${gridColsClass} items-stretch`}>
+      {/* ================= KOTAK KANDIDAT (FULL LEBAR LAYAR & FOTO DIPERLUAS VERTIKAL) ================= */}
+      <div className="flex-1 min-h-0 overflow-y-auto py-1 px-0.5">
+        <div className={`min-h-full grid ${gridColsClass} items-stretch`}>
         {activeCandidates.map((candidate) => {
           const isSvg = isVectorAvatar(candidate.photo);
           return (
           <div
             key={`${votingStage}-${candidate.id}`}
-            className={`group relative min-h-0 h-full flex flex-col justify-between glass-card-candidate rounded-2xl p-1.5 sm:p-2 border transition-all duration-300 shadow-xl overflow-hidden ${
+            className={`group relative min-h-0 h-full flex flex-col justify-between glass-card-candidate rounded-2xl p-1 sm:p-1.5 border transition-all duration-300 shadow-xl overflow-hidden ${
               isMpkStage
                 ? 'border-sky-700/60 hover:border-sky-400/80'
                 : 'border-slate-700/70 hover:border-amber-400/80'
             }`}
           >
-            {/* Top row: Number Badge */}
-            <div className="flex items-center justify-between mb-1 flex-shrink-0">
-              <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg p-0.5 flex items-center justify-center ${
-                isMpkStage
-                  ? 'bg-gradient-to-tr from-sky-500 to-cyan-300 shadow-glow-blue'
-                  : 'bg-gradient-to-tr from-amber-500 to-amber-300 shadow-glow-gold'
-              }`}>
-                <span className="font-serif font-black text-[11px] sm:text-xs text-slate-950">
-                  {candidate.number}
-                </span>
-              </div>
-              <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {isMpkStage ? 'Ketua MPK' : 'Ketua OSIS'}
-              </span>
-            </div>
-
-            {/* Candidate Photo Frame (Full-bleed cropped & zoomed portrait + click to View Foto) */}
+            {/* Candidate Photo Frame (Diperluas vertikal hingga penuh ke atas kartu + overlay Nomor Paslon & View) */}
             <div
               onClick={() => setViewPhotoCandidate(candidate)}
-              className={`flex-1 min-h-0 w-full my-0.5 rounded-xl overflow-hidden bg-gradient-to-b from-slate-800/90 to-slate-950 border border-slate-700/80 transition-colors relative cursor-zoom-in ${
+              className={`flex-1 min-h-[360px] sm:min-h-[420px] lg:min-h-[465px] w-full rounded-xl overflow-hidden bg-gradient-to-b from-slate-800/90 to-slate-950 border border-slate-700/80 transition-colors relative cursor-zoom-in ${
                 isSvg ? 'flex items-center justify-center p-1.5' : ''
               } ${
                 isMpkStage ? 'group-hover:border-sky-400/50' : 'group-hover:border-amber-400/50'
               }`}
               title="Klik untuk View Foto Ukuran Besar"
             >
+              {/* Overlaid Nomor Paslon (Pojok Kiri Atas Foto) */}
+              <div
+                className={`absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-white/40 ring-2 ring-slate-950/75 shadow-lg pointer-events-none ${
+                  isMpkStage
+                    ? 'bg-gradient-to-tr from-sky-500 to-cyan-300 shadow-glow-blue'
+                    : 'bg-gradient-to-tr from-amber-500 to-yellow-300 shadow-glow-gold'
+                }`}
+              >
+                <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-slate-900/85">
+                  No.
+                </span>
+                <span className="font-serif font-black text-sm sm:text-base leading-none text-slate-950">
+                  {candidate.number}
+                </span>
+              </div>
+
+              {/* Overlaid Stage Label & View Button (Pojok Kanan Atas Foto) */}
+              <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5">
+                <span className="px-2 py-1 rounded-lg bg-slate-950/75 backdrop-blur-sm border border-slate-600/60 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-200 pointer-events-none shadow">
+                  {isMpkStage ? 'Ketua MPK' : 'Ketua OSIS'}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setViewPhotoCandidate(candidate);
+                  }}
+                  className="inline-flex items-center space-x-1 px-2 py-1 rounded-lg bg-slate-950/80 hover:bg-slate-900 backdrop-blur-sm border border-slate-600/70 hover:border-amber-400/70 text-[10px] font-bold text-slate-100 hover:text-amber-300 transition-colors shadow"
+                  title="Lihat Foto Ukuran Besar"
+                >
+                  <Eye className="w-3 h-3" />
+                  <span className="hidden sm:inline">View</span>
+                </button>
+              </div>
+
               <img
                 src={candidate.photo}
                 alt={candidate.name}
                 className={getCandidatePhotoImgClass(candidate.photo, 'transition-transform duration-300 group-hover:brightness-105')}
               />
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setViewPhotoCandidate(candidate);
-                }}
-                className="absolute top-1.5 right-1.5 z-10 inline-flex items-center space-x-1 px-2 py-1 rounded-lg bg-slate-950/75 hover:bg-slate-900 border border-slate-600/70 hover:border-amber-400/70 text-[10px] font-bold text-slate-200 hover:text-amber-300 transition-colors shadow"
-                title="Lihat Foto Ukuran Besar"
-              >
-                <Eye className="w-3 h-3" />
-                <span className="hidden sm:inline">View</span>
-              </button>
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent pointer-events-none"></div>
             </div>
 
             {/* Candidate Name & Class (Proportional, crisp, and clearly readable) */}
-            <div className="text-center my-1.5 flex-shrink-0">
+            <div className="text-center my-1 flex-shrink-0">
               <h3 className={`font-extrabold text-white font-serif tracking-wide leading-tight line-clamp-2 px-1 ${
                 activeCandidates.length >= 6
-                  ? 'text-xs sm:text-sm xl:text-[15px] min-h-[2.4em]'
-                  : 'text-sm sm:text-base lg:text-lg min-h-[2.4em]'
+                  ? 'text-xs sm:text-sm xl:text-[15px] min-h-[2.2em]'
+                  : 'text-sm sm:text-base lg:text-lg min-h-[2.2em]'
               } flex items-center justify-center`}>
                 {candidate.name}
               </h3>
 
-              <div className="mt-1">
+              <div className="mt-0.5">
                 <span className={`inline-block rounded-full font-bold bg-sky-500/15 text-sky-200 border border-sky-400/35 truncate max-w-full ${
                   activeCandidates.length >= 6
                     ? 'px-2.5 py-0.5 text-[10px] sm:text-xs'
-                    : 'px-3 py-1 text-[11px] sm:text-xs'
+                    : 'px-3 py-0.5 text-[11px] sm:text-xs'
                 }`}>
                   {candidate.className}
                 </span>
@@ -215,14 +223,14 @@ export default function VotingScreen({
             </div>
 
             {/* Action Button: PILIH NO. XX (Large & high-contrast for OSIS & MPK) */}
-            <div className="pt-1 flex-shrink-0">
+            <div className="pt-0.5 flex-shrink-0">
               <button
                 type="button"
                 onClick={() => handleSelectCandidate(candidate)}
                 className={`w-full px-2.5 rounded-xl text-slate-950 font-black tracking-wider uppercase transition-all duration-200 flex items-center justify-center space-x-1.5 group/btn ${
                   activeCandidates.length >= 6
-                    ? 'py-2.5 sm:py-3 text-xs sm:text-sm'
-                    : 'py-3 sm:py-3.5 text-sm sm:text-base'
+                    ? 'py-2 sm:py-2.5 text-xs sm:text-sm'
+                    : 'py-2.5 sm:py-3 text-sm sm:text-base'
                 } ${
                   isMpkStage
                     ? 'bg-gradient-to-r from-sky-400 via-cyan-300 to-sky-500 hover:from-sky-300 hover:to-cyan-400 shadow-glow-blue'
@@ -237,6 +245,7 @@ export default function VotingScreen({
           </div>
           );
         })}
+        </div>
       </div>
 
       {/* ================= COMPACT FOOTER ================= */}
@@ -274,7 +283,7 @@ export default function VotingScreen({
               </button>
             </div>
 
-            <div className={`w-64 sm:w-72 h-80 sm:h-96 mx-auto rounded-2xl bg-slate-900 border border-slate-700 overflow-hidden shadow-xl ${
+            <div className={`w-64 sm:w-80 h-80 sm:h-[430px] mx-auto rounded-2xl bg-slate-900 border border-slate-700 overflow-hidden shadow-xl ${
               isVectorAvatar(viewPhotoCandidate.photo) ? 'flex items-center justify-center p-3' : ''
             }`}>
               <img
