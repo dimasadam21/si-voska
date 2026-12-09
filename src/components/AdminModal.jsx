@@ -4,13 +4,14 @@ import {
   Settings as SettingsIcon, Download, RefreshCw, AlertTriangle,
   CheckCircle, PlusCircle, Trash2, Edit3, Shield, UserX, Award,
   Plus, Upload, Image as ImageIcon, Clock, Search, UserPlus,
-  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, Crop, Sparkles, Camera, Eye, Lock, Activity,
-  Maximize2, Minimize2
+  ChevronLeft, ChevronRight, UserCheck, RotateCcw, ZoomIn, ZoomOut, Crop, Sparkles, Camera, Eye, Lock, Activity,
+  Maximize2, Minimize2, ArrowLeft, ArrowRight, ArrowUp, ArrowDown
 } from 'lucide-react';
 import {
   isVectorAvatar,
   isPreCroppedPhoto,
   getCandidatePhotoImgClass,
+  computePortraitDrawRect,
   renderCroppedPortraitBlob,
   generateEnhancedPreviewUrl,
   markCroppedUrl
@@ -117,6 +118,8 @@ export default function AdminModal({
   const [isEnhancingPreview, setIsEnhancingPreview] = useState(false);
   const [compareOriginal, setCompareOriginal] = useState(false);
   const [photoDirty, setPhotoDirty] = useState(false);
+  const [previewImgSize, setPreviewImgSize] = useState(null); // { width, height }
+  const [lightboxImgSize, setLightboxImgSize] = useState(null); // { width, height }
   const [viewingPhotoModal, setViewingPhotoModal] = useState(null); // { src, title, subtitle, badge, isCustomCrop, offsetX, offsetY, zoom }
   const dragPanRef = useRef(null);
 
@@ -343,6 +346,7 @@ export default function AdminModal({
     const isRealPhoto = !isVectorAvatar(currentPhoto);
     const cleanSource = isRealPhoto ? currentPhoto.replace(/#cropped=1$/, '') : '';
     setRawCropSource(cleanSource);
+    setPreviewImgSize(null);
     setEnhancedPreviewSource('');
     setIsCropActive(isRealPhoto);
     setPhotoDirty(false);
@@ -351,7 +355,7 @@ export default function AdminModal({
     setAiMode('natural');
     setCropZoom(isPreCroppedPhoto(currentPhoto) ? 1.0 : 1.28);
     setCropOffsetX(50);
-    setCropOffsetY(20);
+    setCropOffsetY(isPreCroppedPhoto(currentPhoto) ? 50 : 20);
     setCandidateForm({
       name: c.name,
       className: c.className,
@@ -504,6 +508,7 @@ export default function AdminModal({
     reader.onload = () => {
       const dataUrl = String(reader.result || '');
       setRawCropSource(dataUrl);
+      setPreviewImgSize(null);
       setEnhancedPreviewSource('');
       setCropZoom(1.28);
       setCropOffsetX(50);
@@ -2806,69 +2811,127 @@ export default function AdminModal({
 
                 <div className="p-3.5 rounded-2xl bg-slate-900/95 border border-slate-700/80 space-y-3.5">
                   <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
-                    {/* Interactive 4:5 Portrait Frame (click & drag to pan) */}
-                    <div
-                      className={`relative w-32 h-40 rounded-xl bg-slate-800 overflow-hidden flex-shrink-0 border-2 select-none ${
-                        isCropActive && rawCropSource ? 'cursor-grab active:cursor-grabbing' : ''
-                      } ${
-                        !isCropActive && isVectorAvatar(candidateForm.photo) ? 'flex items-center justify-center p-1.5' : ''
-                      } ${candidateSubTab === 'mpk' ? 'border-sky-400/70' : 'border-amber-400/70'}`}
-                      title={isCropActive && rawCropSource ? 'Klik & geser foto untuk mengatur posisi crop' : ''}
-                      onPointerDown={(ev) => {
-                        if (!isCropActive || !rawCropSource) return;
-                        ev.currentTarget.setPointerCapture(ev.pointerId);
-                        dragPanRef.current = {
-                          startX: ev.clientX,
-                          startY: ev.clientY,
-                          origX: cropOffsetX,
-                          origY: cropOffsetY
-                        };
-                      }}
-                      onPointerMove={(ev) => {
-                        if (!dragPanRef.current) return;
-                        const dx = ev.clientX - dragPanRef.current.startX;
-                        const dy = ev.clientY - dragPanRef.current.startY;
-                        setCropOffsetX(Math.max(0, Math.min(100, Math.round(dragPanRef.current.origX - dx * 0.45))));
-                        setCropOffsetY(Math.max(0, Math.min(100, Math.round(dragPanRef.current.origY - dy * 0.45))));
-                        setPhotoDirty(true);
-                      }}
-                      onPointerUp={() => {
-                        dragPanRef.current = null;
-                      }}
-                    >
-                      {isCropActive && rawCropSource ? (
-                        <img
-                          src={!compareOriginal && aiEnhanceEnabled && enhancedPreviewSource ? enhancedPreviewSource : rawCropSource}
-                          alt={candidateForm.name || 'Preview Crop & AI Foto'}
-                          draggable={false}
-                          className="w-full h-full object-cover pointer-events-none"
-                          style={{
-                            objectPosition: `${cropOffsetX}% ${cropOffsetY}%`,
-                            transform: `scale(${cropZoom})`,
-                            transformOrigin: `${cropOffsetX}% ${cropOffsetY}%`
-                          }}
-                        />
-                      ) : (
-                        <img
-                          src={candidateForm.photo}
-                          alt={candidateForm.name || 'Foto Calon'}
-                          className={getCandidatePhotoImgClass(candidateForm.photo)}
-                        />
-                      )}
+                    {/* Interactive 4:5 Portrait Frame (176x220px exact ratio, drag to pan + wheel to zoom) */}
+                    {(() => {
+                      const FRAME_W = 176;
+                      const FRAME_H = 220;
+                      const activePreviewSrc =
+                        isCropActive && rawCropSource
+                          ? (!compareOriginal && aiEnhanceEnabled && enhancedPreviewSource ? enhancedPreviewSource : rawCropSource)
+                          : candidateForm.photo;
+                      const rect = previewImgSize
+                        ? computePortraitDrawRect(previewImgSize.width, previewImgSize.height, FRAME_W, FRAME_H, {
+                            zoom: cropZoom,
+                            offsetX: cropOffsetX,
+                            offsetY: cropOffsetY
+                          })
+                        : null;
 
-                      {isEnhancingPreview && (
-                        <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center text-[10px] font-bold text-amber-300">
-                          Memproses AI...
+                      return (
+                        <div
+                          className={`relative w-[176px] h-[220px] rounded-xl bg-slate-900 overflow-hidden flex-shrink-0 border-2 select-none touch-none ${
+                            isCropActive && rawCropSource ? 'cursor-grab active:cursor-grabbing' : ''
+                          } ${
+                            !isCropActive && isVectorAvatar(candidateForm.photo) ? 'flex items-center justify-center p-1.5' : ''
+                          } ${candidateSubTab === 'mpk' ? 'border-sky-400/70' : 'border-amber-400/70'}`}
+                          title={isCropActive && rawCropSource ? 'Klik & geser foto untuk pindah kiri/kanan/atas/bawah • Scroll mouse untuk zoom' : ''}
+                          onPointerDown={(ev) => {
+                            if (!isCropActive || !rawCropSource) return;
+                            ev.preventDefault();
+                            ev.currentTarget.setPointerCapture(ev.pointerId);
+                            const currentPanX = rect?.panRangeX || FRAME_W * 0.5;
+                            const currentPanY = rect?.panRangeY || FRAME_H * 0.5;
+                            dragPanRef.current = {
+                              startX: ev.clientX,
+                              startY: ev.clientY,
+                              origX: cropOffsetX,
+                              origY: cropOffsetY,
+                              panRangeX: currentPanX,
+                              panRangeY: currentPanY
+                            };
+                          }}
+                          onPointerMove={(ev) => {
+                            if (!dragPanRef.current) return;
+                            const dx = ev.clientX - dragPanRef.current.startX;
+                            const dy = ev.clientY - dragPanRef.current.startY;
+                            const deltaPctX = (dx * 100) / Math.max(40, dragPanRef.current.panRangeX);
+                            const deltaPctY = (dy * 100) / Math.max(40, dragPanRef.current.panRangeY);
+                            setCropOffsetX(Math.max(0, Math.min(100, Math.round(dragPanRef.current.origX - deltaPctX))));
+                            setCropOffsetY(Math.max(0, Math.min(100, Math.round(dragPanRef.current.origY - deltaPctY))));
+                            setPhotoDirty(true);
+                          }}
+                          onPointerUp={() => {
+                            dragPanRef.current = null;
+                          }}
+                          onPointerCancel={() => {
+                            dragPanRef.current = null;
+                          }}
+                          onWheel={(ev) => {
+                            if (!isCropActive || !rawCropSource) return;
+                            ev.preventDefault();
+                            const step = ev.deltaY < 0 ? 0.1 : -0.1;
+                            setCropZoom((z) => Math.min(3.5, Math.max(0.6, parseFloat((z + step).toFixed(2)))));
+                            setPhotoDirty(true);
+                          }}
+                        >
+                          {isCropActive && rawCropSource ? (
+                            <>
+                              <img
+                                src={activePreviewSrc}
+                                alt={candidateForm.name || 'Preview Crop & AI Foto'}
+                                draggable={false}
+                                onLoad={(ev) => {
+                                  setPreviewImgSize({
+                                    width: ev.currentTarget.naturalWidth || 1200,
+                                    height: ev.currentTarget.naturalHeight || 1500
+                                  });
+                                }}
+                                className={rect ? 'pointer-events-none select-none' : 'w-full h-full object-cover pointer-events-none'}
+                                style={
+                                  rect
+                                    ? {
+                                        position: 'absolute',
+                                        left: `${rect.drawX}px`,
+                                        top: `${rect.drawY}px`,
+                                        width: `${rect.drawW}px`,
+                                        height: `${rect.drawH}px`,
+                                        maxWidth: 'none',
+                                        maxHeight: 'none'
+                                      }
+                                    : undefined
+                                }
+                              />
+                              {/* Rule-of-thirds visual crop guide */}
+                              <div className="absolute inset-0 pointer-events-none border border-white/10">
+                                <div className="absolute inset-y-0 left-1/3 w-px bg-white/15" />
+                                <div className="absolute inset-y-0 left-2/3 w-px bg-white/15" />
+                                <div className="absolute inset-x-0 top-1/3 h-px bg-white/15" />
+                                <div className="absolute inset-x-0 top-2/3 h-px bg-white/15" />
+                              </div>
+                            </>
+                          ) : (
+                            <img
+                              src={candidateForm.photo}
+                              alt={candidateForm.name || 'Foto Calon'}
+                              className={getCandidatePhotoImgClass(candidateForm.photo)}
+                            />
+                          )}
+
+                          {isEnhancingPreview && (
+                            <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center text-[10px] font-bold text-amber-300">
+                              Memproses AI...
+                            </div>
+                          )}
+                          {isCropActive && rawCropSource && (
+                            <div className="absolute bottom-1.5 inset-x-1.5 text-center pointer-events-none">
+                              <span className="px-2 py-0.5 rounded bg-slate-950/80 border border-slate-700/70 text-[9px] text-slate-200 font-semibold">
+                                Geser Foto • {cropZoom.toFixed(2)}x
+                              </span>
+                            </div>
+                          )}
                         </div>
-                      )}
-                      {isCropActive && rawCropSource && (
-                        <div className="absolute bottom-1 inset-x-1 text-center pointer-events-none">
-                          <span className="px-1.5 py-0.5 rounded bg-slate-950/75 text-[9px] text-slate-200 font-semibold">
-                            Geser Foto • {cropZoom.toFixed(1)}x
-                          </span>
-                        </div>
-                      )}
-                    </div>
+                      );
+                    })()}
 
                     <div className="flex-1 min-w-0 w-full space-y-2.5 text-center sm:text-left">
                       <div>
@@ -2898,6 +2961,7 @@ export default function AdminModal({
                               isCropActive && rawCropSource
                                 ? (!compareOriginal && aiEnhanceEnabled && enhancedPreviewSource ? enhancedPreviewSource : rawCropSource)
                                 : candidateForm.photo;
+                            setLightboxImgSize(null);
                             setViewingPhotoModal({
                               src: activeSrc,
                               title: candidateForm.name || activeCandidateLabel,
@@ -2921,6 +2985,7 @@ export default function AdminModal({
                             type="button"
                             onClick={() => {
                               if (!rawCropSource) {
+                                setPreviewImgSize(null);
                                 setRawCropSource(candidateForm.photo.replace(/#cropped=1$/, ''));
                               }
                               setIsCropActive(prev => !prev);
@@ -3035,53 +3100,107 @@ export default function AdminModal({
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <label className="block space-y-1">
-                          <div className="flex justify-between text-slate-300">
-                            <span>Perbesar (Zoom)</span>
-                            <span className="font-mono text-amber-300">{cropZoom.toFixed(2)}x</span>
+                        <div className="space-y-1.5 bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                          <div className="flex justify-between items-center text-slate-300">
+                            <span className="font-semibold">Zoom In / Out</span>
+                            <span className="font-mono font-bold text-amber-300">{cropZoom.toFixed(2)}x</span>
                           </div>
-                          <input
-                            type="range"
-                            min="1"
-                            max="3"
-                            step="0.05"
-                            value={cropZoom}
-                            onChange={(e) => { setCropZoom(parseFloat(e.target.value)); setPhotoDirty(true); }}
-                            className="w-full accent-amber-400 cursor-pointer"
-                          />
-                        </label>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => { setCropZoom(z => Math.max(0.6, parseFloat((z - 0.1).toFixed(2)))); setPhotoDirty(true); }}
+                              className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
+                              title="Zoom Out (-)"
+                            >
+                              <ZoomOut className="w-3.5 h-3.5" />
+                            </button>
+                            <input
+                              type="range"
+                              min="0.6"
+                              max="3.5"
+                              step="0.05"
+                              value={cropZoom}
+                              onChange={(e) => { setCropZoom(parseFloat(e.target.value)); setPhotoDirty(true); }}
+                              className="w-full accent-amber-400 cursor-pointer"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => { setCropZoom(z => Math.min(3.5, parseFloat((z + 0.1).toFixed(2)))); setPhotoDirty(true); }}
+                              className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
+                              title="Zoom In (+)"
+                            >
+                              <ZoomIn className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
 
-                        <label className="block space-y-1">
-                          <div className="flex justify-between text-slate-300">
-                            <span>Kiri ↔ Kanan</span>
-                            <span className="font-mono text-sky-300">{cropOffsetX}%</span>
+                        <div className="space-y-1.5 bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                          <div className="flex justify-between items-center text-slate-300">
+                            <span className="font-semibold">Geser Kiri ↔ Kanan</span>
+                            <span className="font-mono font-bold text-sky-300">{cropOffsetX}%</span>
                           </div>
-                          <input
-                            type="range"
-                            min="0"
-                            max="100"
-                            step="1"
-                            value={cropOffsetX}
-                            onChange={(e) => { setCropOffsetX(parseInt(e.target.value, 10)); setPhotoDirty(true); }}
-                            className="w-full accent-sky-400 cursor-pointer"
-                          />
-                        </label>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => { setCropOffsetX(x => Math.max(0, x - 5)); setPhotoDirty(true); }}
+                              className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
+                              title="Geser Kiri"
+                            >
+                              <ArrowLeft className="w-3.5 h-3.5" />
+                            </button>
+                            <input
+                              type="range"
+                              min="0"
+                              max="100"
+                              step="1"
+                              value={cropOffsetX}
+                              onChange={(e) => { setCropOffsetX(parseInt(e.target.value, 10)); setPhotoDirty(true); }}
+                              className="w-full accent-sky-400 cursor-pointer"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => { setCropOffsetX(x => Math.min(100, x + 5)); setPhotoDirty(true); }}
+                              className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
+                              title="Geser Kanan"
+                            >
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
 
-                        <label className="block space-y-1">
-                          <div className="flex justify-between text-slate-300">
-                            <span>Atas ↕ Bawah</span>
-                            <span className="font-mono text-sky-300">{cropOffsetY}%</span>
+                        <div className="space-y-1.5 bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                          <div className="flex justify-between items-center text-slate-300">
+                            <span className="font-semibold">Geser Atas ↕ Bawah</span>
+                            <span className="font-mono font-bold text-sky-300">{cropOffsetY}%</span>
                           </div>
-                          <input
-                            type="range"
-                            min="0"
-                            max="100"
-                            step="1"
-                            value={cropOffsetY}
-                            onChange={(e) => { setCropOffsetY(parseInt(e.target.value, 10)); setPhotoDirty(true); }}
-                            className="w-full accent-sky-400 cursor-pointer"
-                          />
-                        </label>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => { setCropOffsetY(y => Math.max(0, y - 5)); setPhotoDirty(true); }}
+                              className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
+                              title="Geser Atas"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <input
+                              type="range"
+                              min="0"
+                              max="100"
+                              step="1"
+                              value={cropOffsetY}
+                              onChange={(e) => { setCropOffsetY(parseInt(e.target.value, 10)); setPhotoDirty(true); }}
+                              className="w-full accent-sky-400 cursor-pointer"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => { setCropOffsetY(y => Math.min(100, y + 5)); setPhotoDirty(true); }}
+                              className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
+                              title="Geser Bawah"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -3298,21 +3417,44 @@ export default function AdminModal({
               </button>
             </div>
 
-            <div className={`w-64 sm:w-72 h-80 sm:h-96 mx-auto rounded-2xl bg-slate-900 border-2 border-amber-400/50 overflow-hidden shadow-xl ${
+            <div className={`relative w-[288px] h-[360px] mx-auto rounded-2xl bg-slate-900 border-2 border-amber-400/50 overflow-hidden shadow-xl ${
               !viewingPhotoModal.isCustomCrop && isVectorAvatar(viewingPhotoModal.src) ? 'flex items-center justify-center p-3' : ''
             }`}>
-              {viewingPhotoModal.isCustomCrop ? (
-                <img
-                  src={viewingPhotoModal.src}
-                  alt={viewingPhotoModal.title}
-                  className="w-full h-full object-cover"
-                  style={{
-                    objectPosition: `${viewingPhotoModal.offsetX}% ${viewingPhotoModal.offsetY}%`,
-                    transform: `scale(${viewingPhotoModal.zoom})`,
-                    transformOrigin: `${viewingPhotoModal.offsetX}% ${viewingPhotoModal.offsetY}%`
-                  }}
-                />
-              ) : (
+              {viewingPhotoModal.isCustomCrop ? (() => {
+                const lRect = lightboxImgSize
+                  ? computePortraitDrawRect(lightboxImgSize.width, lightboxImgSize.height, 288, 360, {
+                      zoom: viewingPhotoModal.zoom,
+                      offsetX: viewingPhotoModal.offsetX,
+                      offsetY: viewingPhotoModal.offsetY
+                    })
+                  : null;
+                return (
+                  <img
+                    src={viewingPhotoModal.src}
+                    alt={viewingPhotoModal.title}
+                    onLoad={(ev) => {
+                      setLightboxImgSize({
+                        width: ev.currentTarget.naturalWidth || 1200,
+                        height: ev.currentTarget.naturalHeight || 1500
+                      });
+                    }}
+                    className={lRect ? 'select-none' : 'w-full h-full object-cover'}
+                    style={
+                      lRect
+                        ? {
+                            position: 'absolute',
+                            left: `${lRect.drawX}px`,
+                            top: `${lRect.drawY}px`,
+                            width: `${lRect.drawW}px`,
+                            height: `${lRect.drawH}px`,
+                            maxWidth: 'none',
+                            maxHeight: 'none'
+                          }
+                        : undefined
+                    }
+                  />
+                );
+              })() : (
                 <img
                   src={viewingPhotoModal.src}
                   alt={viewingPhotoModal.title}
