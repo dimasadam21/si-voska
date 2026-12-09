@@ -520,7 +520,7 @@ app.post('/api/admin/login', asyncRoute(async (req, res) => {
     activePin = settings.adminPin;
   }
   const serverlessFlag = useDb ? false : IS_VERCEL;
-  if (String(pin || '').trim() === String(activePin || 'qulyani').trim()) {
+  if (String(pin || '').trim() === String(activePin || 'adam123').trim()) {
     res.json({ success: true, token: 'authenticated-skanisa-admin', isServerless: serverlessFlag });
   } else {
     res.status(401).json({ success: false, message: 'PIN Admin tidak valid', isServerless: serverlessFlag });
@@ -983,7 +983,7 @@ app.post('/api/reset-votes', asyncRoute(async (req, res) => {
   const { pin } = req.body;
   if (await canUseNeon(db)) {
     const settings = await dbGetSettings(db.settings);
-    if (String(pin || '').trim() !== String(settings.adminPin || 'qulyani').trim()) {
+    if (String(pin || '').trim() !== String(settings.adminPin || 'adam123').trim()) {
       return res.status(401).json({ success: false, message: 'PIN Admin salah, reset dibatalkan' });
     }
     await dbClearAllVotes();
@@ -1121,7 +1121,7 @@ app.post('/api/seed-sample-votes', asyncRoute(async (req, res) => {
 
 function verifyExportPin(req, res, activeSettings = db.settings) {
   const providedPin = String(req.body?.pin ?? req.query?.pin ?? '').trim();
-  const expectedPin = String(activeSettings.adminPin || 'qulyani').trim();
+  const expectedPin = String(activeSettings.adminPin || 'adam123').trim();
   if (!providedPin || providedPin !== expectedPin) {
     res.status(401).json({
       success: false,

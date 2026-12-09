@@ -225,7 +225,7 @@ export default function AdminModal({
       }
       return { ok: false, error: 'Password / PIN Admin salah. Silakan coba lagi.' };
     } catch {
-      const fallbackPin = localCustomPin || settings?.adminPin || 'qulyani';
+      const fallbackPin = localCustomPin || settings?.adminPin || 'adam123';
       if (enteredPin === fallbackPin) {
         return { ok: true, verifiedPin: enteredPin };
       }

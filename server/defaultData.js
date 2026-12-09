@@ -6,7 +6,7 @@ export const defaultData = {
     quote: "Selamat Anda telah berpartisipasi dan mensukseskan program Pemilos SMKN 1 Magelang. Satu suara Anda adalah langkah nyata memajukan almamater SKANISA yang unggul, berkarakter, dan berprestasi!",
     totalDpt: 1927,
     quoteDuration: 3,
-    adminPin: "qulyani",
+    adminPin: "adam123",
     votingOpen: true,
     singleVoteOnly: true,
     academicYear: "2026/2027",
