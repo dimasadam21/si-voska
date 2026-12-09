@@ -235,39 +235,73 @@ function loadImageElement(src) {
 }
 
 /**
- * Progressively upscales a cropped source region onto the target canvas in <=1.45x steps
+ * Computes pixel-accurate image placement inside a portrait frame so CSS preview,
+ * lightbox view, and exported 1200x1500 Canvas render match 1:1.
+ * Allows free panning (left/right & up/down) even when zoom <= 1.0 or aspect matches 4:5.
+ */
+export function computePortraitDrawRect(
+  imgW,
+  imgH,
+  frameW,
+  frameH,
+  { zoom = 1, offsetX = 50, offsetY = 50 } = {}
+) {
+  const safeImgW = Math.max(1, Number(imgW) || 1);
+  const safeImgH = Math.max(1, Number(imgH) || 1);
+  const safeZoom = Math.min(4, Math.max(0.5, Number(zoom) || 1));
+
+  const baseScale = Math.max(frameW / safeImgW, frameH / safeImgH);
+  const finalScale = baseScale * safeZoom;
+  const drawW = safeImgW * finalScale;
+  const drawH = safeImgH * finalScale;
+
+  const panRangeX = Math.max(frameW * 0.5, drawW - frameW);
+  const panRangeY = Math.max(frameH * 0.5, drawH - frameH);
+
+  const clampedX = Math.min(100, Math.max(0, Number(offsetX ?? 50)));
+  const clampedY = Math.min(100, Math.max(0, Number(offsetY ?? 50)));
+  const normX = (clampedX - 50) / 50; // -1 .. +1
+  const normY = (clampedY - 50) / 50; // -1 .. +1
+
+  const drawX = (frameW - drawW) / 2 - normX * (panRangeX / 2);
+  const drawY = (frameH - drawH) / 2 - normY * (panRangeY / 2);
+
+  return { drawX, drawY, drawW, drawH, finalScale, panRangeX, panRangeY };
+}
+
+/**
+ * Progressively upscales a cropped source region onto a target size in <=1.45x steps
  * so zoomed low-res crops add pixels smoothly without blurry bilinear smearing.
  */
-function drawProgressiveRegion(img, srcX, srcY, srcW, srcH, targetCanvas) {
-  const dstW = targetCanvas.width;
-  const dstH = targetCanvas.height;
+function buildProgressiveCanvas(img, srcX, srcY, srcW, srcH, dstW, dstH) {
+  const outW = Math.max(1, Math.round(dstW));
+  const outH = Math.max(1, Math.round(dstH));
+  const targetCanvas = document.createElement('canvas');
+  targetCanvas.width = outW;
+  targetCanvas.height = outH;
 
-  if (srcW >= dstW * 0.85 || srcH >= dstH * 0.85) {
+  if (srcW >= outW * 0.85 || srcH >= outH * 0.85) {
     const ctx = targetCanvas.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, dstW, dstH);
-    ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, dstW, dstH);
+    ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
     return targetCanvas;
   }
 
-  // First extract exact cropped region into staging canvas
   let curCanvas = document.createElement('canvas');
   curCanvas.width = Math.max(1, Math.round(srcW));
   curCanvas.height = Math.max(1, Math.round(srcH));
-  let curCtx = curCanvas.getContext('2d');
+  const curCtx = curCanvas.getContext('2d');
   curCtx.imageSmoothingEnabled = true;
   curCtx.imageSmoothingQuality = 'high';
   curCtx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, curCanvas.width, curCanvas.height);
 
-  // Step upscale by max ~1.4x per pass until reaching final target pixels
   let safety = 0;
-  while ((curCanvas.width < dstW || curCanvas.height < dstH) && safety < 6) {
+  while ((curCanvas.width < outW || curCanvas.height < outH) && safety < 6) {
     safety++;
-    const nextW = Math.min(dstW, Math.round(curCanvas.width * 1.4));
-    const nextH = Math.min(dstH, Math.round(curCanvas.height * 1.4));
-    const isFinal = nextW >= dstW && nextH >= dstH;
+    const nextW = Math.min(outW, Math.round(curCanvas.width * 1.4));
+    const nextH = Math.min(outH, Math.round(curCanvas.height * 1.4));
+    const isFinal = nextW >= outW && nextH >= outH;
     const stepCanvas = isFinal ? targetCanvas : document.createElement('canvas');
     if (!isFinal) {
       stepCanvas.width = nextW;
@@ -304,34 +338,43 @@ export async function renderCroppedPortraitBlob(
   canvas.width = outWidth;
   canvas.height = outHeight;
 
-  const baseScale = Math.max(outWidth / img.width, outHeight / img.height);
-  const finalScale = baseScale * Math.max(1, Number(zoom) || 1);
-  const drawW = img.width * finalScale;
-  const drawH = img.height * finalScale;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, outWidth, outHeight);
 
-  const maxShiftX = Math.max(0, drawW - outWidth);
-  const maxShiftY = Math.max(0, drawH - outHeight);
-  const drawX = -(maxShiftX * (Math.min(100, Math.max(0, Number(offsetX) || 0)) / 100));
-  const drawY = -(maxShiftY * (Math.min(100, Math.max(0, Number(offsetY) || 0)) / 100));
+  const { drawX, drawY, drawW, drawH, finalScale } = computePortraitDrawRect(
+    img.width,
+    img.height,
+    outWidth,
+    outHeight,
+    { zoom, offsetX, offsetY }
+  );
 
-  // Convert destination transform back to exact source rectangle for progressive super-res upscaling
-  const srcX = Math.max(0, -drawX / finalScale);
-  const srcY = Math.max(0, -drawY / finalScale);
-  const srcW = Math.min(img.width - srcX, outWidth / finalScale);
-  const srcH = Math.min(img.height - srcY, outHeight / finalScale);
+  const dstX = Math.max(0, drawX);
+  const dstY = Math.max(0, drawY);
+  const dstRight = Math.min(outWidth, drawX + drawW);
+  const dstBottom = Math.min(outHeight, drawY + drawH);
+  const dstW = dstRight - dstX;
+  const dstH = dstBottom - dstY;
 
-  drawProgressiveRegion(img, srcX, srcY, srcW, srcH, canvas);
+  if (dstW > 1 && dstH > 1) {
+    const srcX = Math.max(0, (dstX - drawX) / finalScale);
+    const srcY = Math.max(0, (dstY - drawY) / finalScale);
+    const srcW = Math.max(1, Math.min(img.width - srcX, dstW / finalScale));
+    const srcH = Math.max(1, Math.min(img.height - srcY, dstH / finalScale));
+    const regionCanvas = buildProgressiveCanvas(img, srcX, srcY, srcW, srcH, dstW, dstH);
+    ctx.drawImage(regionCanvas, dstX, dstY, dstW, dstH);
+  }
 
   if (aiEnhance) {
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const imgData = ctx.getImageData(0, 0, outWidth, outHeight);
     applySonyAlphaEnhancement(imgData, aiMode);
     ctx.putImageData(imgData, 0, 0);
   }
 
-  const webpDataUrl = canvas.toDataURL('image/webp', 0.90);
+  const webpDataUrl = canvas.toDataURL('image/webp', 0.86);
   const useWebp = webpDataUrl.startsWith('data:image/webp');
-  const dataUrl = useWebp ? webpDataUrl : canvas.toDataURL('image/jpeg', 0.90);
+  const dataUrl = useWebp ? webpDataUrl : canvas.toDataURL('image/jpeg', 0.88);
 
   return new Promise((resolve) => {
     canvas.toBlob(
@@ -342,7 +385,7 @@ export async function renderCroppedPortraitBlob(
         });
       },
       useWebp ? 'image/webp' : 'image/jpeg',
-      0.90
+      useWebp ? 0.86 : 0.88
     );
   });
 }
@@ -359,10 +402,7 @@ export async function generateEnhancedPreviewUrl(imageSrc, aiMode = 'natural') {
   const w = Math.max(1, Math.round(img.width * scale));
   const h = Math.max(1, Math.round(img.height * scale));
 
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  drawProgressiveRegion(img, 0, 0, img.width, img.height, canvas);
+  const canvas = buildProgressiveCanvas(img, 0, 0, img.width, img.height, w, h);
 
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return imageSrc;
