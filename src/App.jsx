@@ -187,25 +187,33 @@ export default function App() {
     )
   );
 
-  // Sync data from backend API cleanly (skips heavy 1,789-student DPT fetch on routine background polls)
-  const fetchData = useCallback(async ({ includeStudents = false } = {}) => {
+  // Refs for latest state so routine background polls don't need to re-fetch multi-MB candidate photos
+  const settingsRef = useRef(settings);
+  const candidatesRef = useRef(candidates);
+  const mpkCandidatesRef = useRef(mpkCandidates);
+  const votesRef = useRef(votes);
+  useEffect(() => { settingsRef.current = settings; }, [settings]);
+  useEffect(() => { candidatesRef.current = candidates; }, [candidates]);
+  useEffect(() => { mpkCandidatesRef.current = mpkCandidates; }, [mpkCandidates]);
+  useEffect(() => { votesRef.current = votes; }, [votes]);
+
+  // Sync data from backend API cleanly (skips heavy DPT & base64 candidate photos on routine background polls)
+  const fetchData = useCallback(async ({ includeStudents = false, includeCandidates = false } = {}) => {
     try {
       const requests = [
         fetch('/api/settings').then(r => r.json()).catch(() => null),
-        fetch('/api/candidates').then(r => r.json()).catch(() => null),
-        fetch('/api/mpk-candidates').then(r => r.json()).catch(() => null),
-        fetch('/api/stats').then(r => r.json()).catch(() => null),
+        includeCandidates ? fetch('/api/candidates').then(r => r.json()).catch(() => null) : Promise.resolve(null),
+        includeCandidates ? fetch('/api/mpk-candidates').then(r => r.json()).catch(() => null) : Promise.resolve(null),
         fetch('/api/votes').then(r => r.json()).catch(() => null),
         includeStudents ? fetch('/api/students').then(r => r.json()).catch(() => null) : Promise.resolve(null)
       ];
 
-      const [resSettings, resCandidates, resMpkCandidates, resStats, resVotes, resStudents] = await Promise.all(requests);
+      const [resSettings, resCandidates, resMpkCandidates, resVotes, resStudents] = await Promise.all(requests);
 
       const serverlessMode = Boolean(
         resSettings?.isServerless ||
         resCandidates?.isServerless ||
         resMpkCandidates?.isServerless ||
-        resStats?.isServerless ||
         resVotes?.isServerless
       );
       isServerlessRef.current = serverlessMode;
@@ -219,6 +227,7 @@ export default function App() {
           ...(localSettings || {}),
           adminPin: (serverlessMode && readLocalAdminPin()) || resSettings.settings?.adminPin
         };
+        settingsRef.current = { ...settingsRef.current, ...effectiveSettings };
         setSettings(prev => ({ ...prev, ...effectiveSettings }));
       }
 
@@ -226,6 +235,7 @@ export default function App() {
       if (resCandidates?.success) {
         const localOsis = serverlessMode ? readLocalCandidates('osis') : null;
         effectiveOsis = localOsis || resCandidates.candidates;
+        candidatesRef.current = effectiveOsis;
         setCandidates(effectiveOsis);
       }
 
@@ -233,6 +243,7 @@ export default function App() {
       if (resMpkCandidates?.success) {
         const localMpk = serverlessMode ? readLocalCandidates('mpk') : null;
         effectiveMpk = localMpk || resMpkCandidates.candidates;
+        mpkCandidatesRef.current = effectiveMpk;
         setMpkCandidates(effectiveMpk);
       }
 
@@ -249,6 +260,7 @@ export default function App() {
       }
 
       if (effectiveVotes) {
+        votesRef.current = effectiveVotes;
         setVotes(prev => {
           if (
             prev.length === effectiveVotes.length &&
@@ -260,15 +272,13 @@ export default function App() {
         });
       }
 
-      if (serverlessMode && effectiveVotes) {
-        setStats(prev => computeStatsFromData(
-          effectiveVotes,
-          effectiveOsis || prev.candidateStats || [],
-          effectiveMpk || prev.mpkCandidateStats || [],
-          effectiveSettings || prev
+      if (effectiveVotes || effectiveOsis || effectiveMpk || effectiveSettings) {
+        setStats(computeStatsFromData(
+          effectiveVotes || votesRef.current,
+          effectiveOsis || candidatesRef.current,
+          effectiveMpk || mpkCandidatesRef.current,
+          effectiveSettings || settingsRef.current
         ));
-      } else if (resStats?.success) {
-        setStats(resStats);
       }
 
       if (resStudents?.success) {
@@ -302,7 +312,7 @@ export default function App() {
 
   // Fetch initial full data once on mount
   useEffect(() => {
-    fetchData({ includeStudents: true });
+    fetchData({ includeStudents: true, includeCandidates: true });
   }, [fetchData]);
 
   // Adaptive background polling: fast (3s) when Admin Panel is open, relaxed (20s) on Welcome screen, paused while voting
@@ -311,7 +321,7 @@ export default function App() {
     const pollMs = isAdminOpen ? 3000 : 20000;
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      fetchData({ includeStudents: false });
+      fetchData({ includeStudents: false, includeCandidates: false });
     }, pollMs);
     return () => clearInterval(interval);
   }, [fetchData, currentView, isAdminOpen]);
@@ -520,7 +530,7 @@ export default function App() {
           });
           return next;
         });
-        await fetchData();
+        await fetchData({ includeCandidates: true });
         return { success: true, message: data.message };
       } else {
         return { success: false, message: data.message };
@@ -543,7 +553,7 @@ export default function App() {
         applyCandidateMutation(type, data, (prev) =>
           prev.map(c => (c.id === id ? { ...c, ...candidateData, ...(data.candidate || {}) } : c))
         );
-        await fetchData();
+        await fetchData({ includeCandidates: true });
         return { success: true, message: data.message };
       } else {
         return { success: false, message: data.message };
@@ -564,7 +574,7 @@ export default function App() {
             .filter(c => c.id !== id)
             .map((c, idx) => ({ ...c, number: String(idx + 1).padStart(2, '0') }))
         );
-        await fetchData();
+        await fetchData({ includeCandidates: true });
         return { success: true, message: data.message };
       } else {
         return { success: false, message: data.message };
@@ -621,7 +631,7 @@ export default function App() {
         onOpenAdmin={() => {
           setHasOpenedAdmin(true);
           setIsAdminOpen(true);
-          fetchData({ includeStudents: false });
+          fetchData({ includeStudents: false, includeCandidates: true });
         }}
         votingOpen={settings.votingOpen}
       />
@@ -679,7 +689,7 @@ export default function App() {
             onDeleteCandidate={handleDeleteCandidate}
             onResetVotes={handleResetVotes}
             onSeedVotes={handleSeedVotes}
-            onRefreshData={() => fetchData({ includeStudents: true })}
+            onRefreshData={() => fetchData({ includeStudents: true, includeCandidates: true })}
             onClearLocalVotes={clearAllLocalVotedKeys}
             onClearSingleLocalVote={clearSingleLocalVotedKey}
             onStudentsSync={handleStudentsSync}

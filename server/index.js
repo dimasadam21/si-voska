@@ -15,16 +15,20 @@ import {
   dbGetSettings,
   dbSaveSettings,
   dbGetCandidates,
+  dbGetCandidateMeta,
+  dbCountCandidates,
   dbUpsertCandidate,
   dbUpsertCandidatesForRole,
   dbDeleteCandidate,
   dbGetStudents,
+  dbFindStudentByIdentity,
   dbUpsertStudent,
   dbUpsertStudentsBatch,
   dbReplaceAllStudents,
   dbUpdateStudentAndVotes,
   dbDeleteStudent,
   dbGetVotes,
+  dbHasVoterVoted,
   dbInsertVote,
   dbInsertVotesBatch,
   dbClearAllVotes,
@@ -749,7 +753,7 @@ app.post('/api/upload-photo', upload.single('photo'), async (req, res) => {
   res.json({ success: true, fileUrl });
 });
 
-function buildCandidateStats(list, votes, idField) {
+function buildCandidateStats(list, votes, idField, { includePhoto = true } = {}) {
   const validVotes = votes.filter(v => v[idField] !== undefined && v[idField] !== null);
   const denom = validVotes.length;
   return (list || []).map(candidate => {
@@ -760,7 +764,7 @@ function buildCandidateStats(list, votes, idField) {
       number: candidate.number,
       name: candidate.name,
       className: candidate.className,
-      photo: candidate.photo,
+      ...(includePhoto ? { photo: candidate.photo } : {}),
       color: candidate.color,
       count,
       percentage: parseFloat(percentage)
@@ -768,8 +772,9 @@ function buildCandidateStats(list, votes, idField) {
   });
 }
 
-// GET Live Stats
+// GET Live Stats (use ?slim=1 to omit multi-MB candidate base64 photos)
 app.get('/api/stats', asyncRoute(async (req, res) => {
+  const slim = req.query.slim === '1' || req.query.slim === 'true';
   const useDb = await canUseNeon(db);
   let activeSettings = db.settings;
   let activeOsis = db.candidates;
@@ -779,7 +784,7 @@ app.get('/api/stats', asyncRoute(async (req, res) => {
   if (useDb) {
     const [dbSettings, dbCands, dbVotes] = await Promise.all([
       dbGetSettings(db.settings),
-      dbGetCandidates(null),
+      dbGetCandidates(null, { includePhoto: !slim }),
       dbGetVotes()
     ]);
     activeSettings = dbSettings;
@@ -793,8 +798,8 @@ app.get('/api/stats', asyncRoute(async (req, res) => {
   const totalAbstain = Math.max(0, totalDpt - totalVotes);
   const turnoutPercentage = totalDpt > 0 ? ((totalVotes / totalDpt) * 100).toFixed(1) : 0;
 
-  const candidateStats = buildCandidateStats(activeOsis, activeVotes, 'candidateId');
-  const mpkCandidateStats = buildCandidateStats(activeMpk, activeVotes, 'mpkCandidateId');
+  const candidateStats = buildCandidateStats(activeOsis, activeVotes, 'candidateId', { includePhoto: !slim });
+  const mpkCandidateStats = buildCandidateStats(activeMpk, activeVotes, 'mpkCandidateId', { includePhoto: !slim });
 
   res.json({
     success: true,
@@ -829,35 +834,8 @@ app.get('/api/votes', asyncRoute(async (req, res) => {
   });
 }));
 
-// POST Register a Vote
+// POST Register a Vote (targeted DB queries instead of full table/photo dumps)
 app.post('/api/vote', asyncRoute(async (req, res) => {
-  const useDb = await canUseNeon(db);
-  let activeSettings = db.settings;
-  let activeStudents = db.students || [];
-  let activeVotes = db.votes || [];
-  let activeOsis = db.candidates || [];
-  let activeMpk = db.mpkCandidates || [];
-
-  if (useDb) {
-    const [dbSettings, dbCands, dbStuds, dbVotes] = await Promise.all([
-      dbGetSettings(db.settings),
-      dbGetCandidates(null),
-      dbGetStudents(),
-      dbGetVotes()
-    ]);
-    activeSettings = dbSettings;
-    activeOsis = dbCands.osis;
-    activeMpk = dbCands.mpk;
-    activeStudents = dbStuds;
-    activeVotes = dbVotes;
-  }
-
-  const serverlessFallback = !useDb && IS_VERCEL;
-
-  if (!activeSettings.votingOpen) {
-    return res.status(403).json({ success: false, message: 'Sesi pemilihan sedang ditutup oleh panitia' });
-  }
-
   const { voterName, voterClass, candidateId, mpkCandidateId, candidateSnapshot, mpkCandidateSnapshot } = req.body;
   if (!voterName || !voterName.trim()) {
     return res.status(400).json({ success: false, message: 'Nama pemilih wajib diisi' });
@@ -870,12 +848,54 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
   const trimmedClass = voterClass.trim();
   const normName = trimmedName.toLowerCase();
   const normClass = trimmedClass.toLowerCase();
+  const cid = parseInt(candidateId, 10);
+  const hasMpkId = mpkCandidateId !== undefined && mpkCandidateId !== null;
+  const mpkCid = hasMpkId ? parseInt(mpkCandidateId, 10) : null;
+
+  const useDb = await canUseNeon(db);
+  const serverlessFallback = !useDb && IS_VERCEL;
+
+  let activeSettings = db.settings;
+  let matchedStudent = null;
+  let alreadyVoted = false;
+  let candidate = null;
+  let mpkCandidate = null;
+  let mpkCount = 0;
+
+  if (useDb) {
+    const [dbSettings, dbStudent, dbVoted, dbOsisMeta, dbMpkMeta, dbMpkCnt] = await Promise.all([
+      dbGetSettings(db.settings),
+      dbFindStudentByIdentity(normName, normClass),
+      dbHasVoterVoted(normName, normClass),
+      Number.isInteger(cid) ? dbGetCandidateMeta('osis', cid) : Promise.resolve(null),
+      hasMpkId && Number.isInteger(mpkCid) ? dbGetCandidateMeta('mpk', mpkCid) : Promise.resolve(null),
+      hasMpkId ? Promise.resolve(0) : dbCountCandidates('mpk')
+    ]);
+    activeSettings = dbSettings;
+    matchedStudent = dbStudent;
+    alreadyVoted = dbVoted;
+    candidate = dbOsisMeta;
+    mpkCandidate = dbMpkMeta;
+    mpkCount = dbMpkCnt;
+  } else {
+    matchedStudent = (db.students || []).find(s =>
+      s.name.trim().toLowerCase() === normName &&
+      s.className.trim().toLowerCase() === normClass
+    ) || null;
+    alreadyVoted = (db.votes || []).some(v =>
+      v.voterName.trim().toLowerCase() === normName &&
+      v.voterClass.trim().toLowerCase() === normClass
+    );
+    candidate = (db.candidates || []).find(c => c.id === cid) || null;
+    mpkCandidate = hasMpkId ? ((db.mpkCandidates || []).find(c => c.id === mpkCid) || null) : null;
+    mpkCount = (db.mpkCandidates || []).length;
+  }
+
+  if (!activeSettings.votingOpen) {
+    return res.status(403).json({ success: false, message: 'Sesi pemilihan sedang ditutup oleh panitia' });
+  }
 
   // 1. Validasi: Wajib terdaftar di DPT resmi (tidak bisa memilih jika tidak terdaftar)
-  let matchedStudent = activeStudents.find(s =>
-    s.name.trim().toLowerCase() === normName &&
-    s.className.trim().toLowerCase() === normClass
-  );
   if (!matchedStudent && serverlessFallback && req.body.studentSnapshot && String(req.body.studentSnapshot.id || '').startsWith('STD-')) {
     const snapName = String(req.body.studentSnapshot.name || '').trim();
     const snapClass = String(req.body.studentSnapshot.className || '').trim();
@@ -896,22 +916,13 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
   }
 
   // 2. Validasi Default: Tiap pemilih HANYA BISA SEKALI MEMILIH (singleVoteOnly !== false)
-  if (activeSettings.singleVoteOnly !== false) {
-    const alreadyVoted = activeVotes.some(v =>
-      v.voterName.trim().toLowerCase() === normName &&
-      v.voterClass.trim().toLowerCase() === normClass
-    );
-
-    if (alreadyVoted) {
-      return res.status(400).json({
-        success: false,
-        message: `Pemilih atas nama "${trimmedName}" (${trimmedClass}) sudah menggunakan hak suara sebelumnya dan tidak dapat memilih lagi!`
-      });
-    }
+  if (activeSettings.singleVoteOnly !== false && alreadyVoted) {
+    return res.status(400).json({
+      success: false,
+      message: `Pemilih atas nama "${trimmedName}" (${trimmedClass}) sudah menggunakan hak suara sebelumnya dan tidak dapat memilih lagi!`
+    });
   }
 
-  const cid = parseInt(candidateId, 10);
-  let candidate = activeOsis.find(c => c.id === cid);
   if (!candidate && serverlessFallback && candidateSnapshot && parseInt(candidateSnapshot.id, 10) === cid && candidateSnapshot.name) {
     candidate = {
       id: cid,
@@ -924,10 +935,7 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Kandidat Ketua OSIS yang dipilih tidak valid' });
   }
 
-  let mpkCandidate = null;
-  if (mpkCandidateId !== undefined && mpkCandidateId !== null) {
-    const mpkCid = parseInt(mpkCandidateId, 10);
-    mpkCandidate = activeMpk.find(c => c.id === mpkCid);
+  if (hasMpkId) {
     if (!mpkCandidate && serverlessFallback && mpkCandidateSnapshot && parseInt(mpkCandidateSnapshot.id, 10) === mpkCid && mpkCandidateSnapshot.name) {
       mpkCandidate = {
         id: mpkCid,
@@ -939,7 +947,7 @@ app.post('/api/vote', asyncRoute(async (req, res) => {
     if (!mpkCandidate) {
       return res.status(400).json({ success: false, message: 'Kandidat Ketua MPK yang dipilih tidak valid' });
     }
-  } else if (activeMpk.length > 0) {
+  } else if (mpkCount > 0) {
     return res.status(400).json({ success: false, message: 'Silakan pilih Calon Ketua MPK terlebih dahulu' });
   }
 
