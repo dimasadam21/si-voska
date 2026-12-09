@@ -312,14 +312,22 @@ export async function ensureNeonInitialized(fallbackDb) {
 
 export async function canUseNeon(fallbackDb, { force = false } = {}) {
   if (!isNeonActive()) return false;
-  if (hasInitializedOnce) return true;
+  if (hasInitializedOnce && !force) return true;
   if (!force && lastFailureAt && Date.now() - lastFailureAt < RETRY_COOLDOWN_MS) {
     return false;
   }
   try {
+    if (hasInitializedOnce && force) {
+      const sql = getSql();
+      await sql`SELECT 1`;
+      lastFailureAt = 0;
+      lastFailureMessage = '';
+      return true;
+    }
     await ensureNeonInitialized(fallbackDb);
     return true;
   } catch (err) {
+    hasInitializedOnce = false;
     lastFailureAt = Date.now();
     lastFailureMessage = err?.message || 'Gagal terhubung ke Neon Postgres';
     console.warn('[Neon DB Fallback]', lastFailureMessage);
@@ -372,17 +380,37 @@ export async function dbSaveSettings(nextSettings) {
   return nextSettings;
 }
 
-export async function dbGetCandidates(role = null) {
+export async function dbGetCandidates(role = null, { includePhoto = true } = {}) {
   const sql = getSql();
+  const cols = includePhoto
+    ? 'id, role, number, name, class_name, motto, vision, mission, photo, color'
+    : 'id, role, number, name, class_name, motto, vision, mission, color';
   if (role) {
-    const rows = await sql`SELECT * FROM public.candidates WHERE role = ${role} ORDER BY number ASC, id ASC`;
+    const rows = await sql.query(`SELECT ${cols} FROM public.candidates WHERE role = $1 ORDER BY number ASC, id ASC`, [role]);
     return rows.map(candidateFromRow);
   }
-  const rows = await sql`SELECT * FROM public.candidates ORDER BY number ASC, id ASC`;
+  const rows = await sql.query(`SELECT ${cols} FROM public.candidates ORDER BY number ASC, id ASC`);
   return {
     osis: rows.filter(r => r.role === 'osis').map(candidateFromRow),
     mpk: rows.filter(r => r.role === 'mpk').map(candidateFromRow)
   };
+}
+
+export async function dbGetCandidateMeta(role, id) {
+  const sql = getSql();
+  const rows = await sql`
+    SELECT id, number, name, class_name
+    FROM public.candidates
+    WHERE role = ${role} AND id = ${Number(id)}
+    LIMIT 1
+  `;
+  return rows[0] ? candidateFromRow(rows[0]) : null;
+}
+
+export async function dbCountCandidates(role) {
+  const sql = getSql();
+  const rows = await sql`SELECT COUNT(*)::int AS cnt FROM public.candidates WHERE role = ${role}`;
+  return rows[0]?.cnt || 0;
 }
 
 export async function dbUpsertCandidate(role, c) {
@@ -456,6 +484,17 @@ export async function dbGetStudents() {
   return rows.map(studentFromRow);
 }
 
+export async function dbFindStudentByIdentity(normName, normClass) {
+  const sql = getSql();
+  const rows = await sql`
+    SELECT id, name, class_name, nis
+    FROM public.students
+    WHERE LOWER(TRIM(name)) = ${normName} AND LOWER(TRIM(class_name)) = ${normClass}
+    LIMIT 1
+  `;
+  return rows[0] ? studentFromRow(rows[0]) : null;
+}
+
 export async function dbUpsertStudent(s) {
   const sql = getSql();
   await sql`
@@ -516,6 +555,17 @@ export async function dbGetVotes() {
   const sql = getSql();
   const rows = await sql`SELECT * FROM public.votes ORDER BY "timestamp" ASC, id ASC`;
   return rows.map(voteFromRow);
+}
+
+export async function dbHasVoterVoted(normName, normClass) {
+  const sql = getSql();
+  const rows = await sql`
+    SELECT 1
+    FROM public.votes
+    WHERE LOWER(TRIM(voter_name)) = ${normName} AND LOWER(TRIM(voter_class)) = ${normClass}
+    LIMIT 1
+  `;
+  return rows.length > 0;
 }
 
 export async function dbInsertVote(v) {
