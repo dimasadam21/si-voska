@@ -7,6 +7,30 @@ import multer from 'multer';
 import { defaultData } from './defaultData.js';
 import { defaultStudents } from './studentsData.js';
 import { generateExcelBuffer, generateWordBuffer } from './reportGenerators.js';
+import {
+  isNeonActive,
+  getNeonStatus,
+  canUseNeon,
+  getLastNeonError,
+  dbGetSettings,
+  dbSaveSettings,
+  dbGetCandidates,
+  dbUpsertCandidate,
+  dbUpsertCandidatesForRole,
+  dbDeleteCandidate,
+  dbGetStudents,
+  dbUpsertStudent,
+  dbUpsertStudentsBatch,
+  dbReplaceAllStudents,
+  dbUpdateStudentAndVotes,
+  dbDeleteStudent,
+  dbGetVotes,
+  dbInsertVote,
+  dbInsertVotesBatch,
+  dbClearAllVotes,
+  dbDeleteStudentVotes,
+  dbLoadFullState
+} from './neonStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,8 +57,8 @@ if (!IS_VERCEL) {
   app.use(express.static(path.join(projectRoot, 'public')));
 }
 
-// Configure Multer for custom candidate photo uploads (memory on Vercel, disk locally)
-const storage = IS_VERCEL
+// Configure Multer for custom candidate photo uploads (memory on Vercel or Neon DB, disk locally otherwise)
+const storage = (IS_VERCEL || isNeonActive())
   ? multer.memoryStorage()
   : multer.diskStorage({
     destination: (req, file, cb) => cb(null, uploadsDir),
@@ -134,28 +158,46 @@ function getNextStudentId(studentsList) {
   return `STD-${String(maxNum + 1).padStart(4, '0')}`;
 }
 
+function asyncRoute(handler) {
+  return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+}
+
 // ================= API ROUTES =================
 
 // Health Check
-app.get('/api/health', (req, res) => {
+app.get('/api/health', asyncRoute(async (req, res) => {
+  const status = getNeonStatus();
+  const dbConnected = status.active ? await canUseNeon(db, { force: true }) : false;
+  const dbError = dbConnected ? null : (getLastNeonError() || null);
   res.json({
     success: true,
-    isServerless: IS_VERCEL
+    database: { ...status, dbConnected, dbError },
+    isServerless: IS_VERCEL && !dbConnected
   });
-});
+}));
 
 // GET Settings
-app.get('/api/settings', (req, res) => {
+app.get('/api/settings', asyncRoute(async (req, res) => {
+  if (await canUseNeon(db)) {
+    const settings = await dbGetSettings(db.settings);
+    const { adminPin, ...safeSettings } = settings;
+    return res.json({ success: true, settings: safeSettings, isServerless: false });
+  }
   const { adminPin, ...safeSettings } = db.settings;
   res.json({ success: true, settings: safeSettings, isServerless: IS_VERCEL });
-});
+}));
 
 // GET Master Student List (DPT) with Voting Status
-app.get('/api/students', (req, res) => {
+app.get('/api/students', asyncRoute(async (req, res) => {
   const q = req.query.q ? req.query.q.toLowerCase() : '';
   const classFilter = req.query.className || '';
-  const list = db.students || defaultStudents;
-  const votesList = db.votes || [];
+  const useDb = await canUseNeon(db);
+  let list = db.students || defaultStudents;
+  let votesList = db.votes || [];
+
+  if (useDb) {
+    [list, votesList] = await Promise.all([dbGetStudents(), dbGetVotes()]);
+  }
 
   // Compute hasVoted set for fast lookup
   const votedKeySet = new Set(votesList.map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`));
@@ -177,11 +219,11 @@ app.get('/api/students', (req, res) => {
     enriched = enriched.filter(s => s.className.toLowerCase().includes(classFilter.toLowerCase()));
   }
 
-  res.json({ success: true, count: enriched.length, totalDpt: list.length, students: enriched, isServerless: IS_VERCEL });
-});
+  res.json({ success: true, count: enriched.length, totalDpt: list.length, students: enriched, isServerless: useDb ? false : IS_VERCEL });
+}));
 
 // POST Add Student to DPT
-app.post('/api/students', (req, res) => {
+app.post('/api/students', asyncRoute(async (req, res) => {
   const { name, className, nis } = req.body;
   if (!name || !name.trim() || !className || !className.trim()) {
     return res.status(400).json({ success: false, message: 'Nama dan kelas pemilih wajib diisi' });
@@ -189,6 +231,26 @@ app.post('/api/students', (req, res) => {
 
   const trimmedName = name.trim();
   const trimmedClass = className.trim();
+
+  if (await canUseNeon(db)) {
+    const [studentsList, settings] = await Promise.all([dbGetStudents(), dbGetSettings(db.settings)]);
+    const exists = studentsList.some(s =>
+      s.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
+      s.className.trim().toLowerCase() === trimmedClass.toLowerCase()
+    );
+    if (exists) {
+      return res.status(400).json({ success: false, message: `Siswa ${trimmedName} (${trimmedClass}) sudah ada di DPT` });
+    }
+    const newStudent = {
+      id: getNextStudentId(studentsList),
+      name: trimmedName,
+      className: trimmedClass,
+      nis: nis ? nis.trim() : ''
+    };
+    await dbUpsertStudent(newStudent);
+    await dbSaveSettings({ ...settings, totalDpt: studentsList.length + 1 });
+    return res.json({ success: true, student: newStudent, isServerless: false, message: 'Pemilih berhasil ditambahkan ke DPT' });
+  }
 
   // Check duplicate
   const exists = db.students.some(s =>
@@ -211,15 +273,31 @@ app.post('/api/students', (req, res) => {
   saveData(db);
 
   res.json({ success: true, student: newStudent, isServerless: IS_VERCEL, message: 'Pemilih berhasil ditambahkan ke DPT' });
-});
+}));
 
 // PUT Edit Student in DPT
-app.put('/api/students/:id', (req, res) => {
+app.put('/api/students/:id', asyncRoute(async (req, res) => {
   const { id } = req.params;
   const { name, className, nis } = req.body;
 
   if (!name || !name.trim() || !className || !className.trim()) {
     return res.status(400).json({ success: false, message: 'Nama dan kelas pemilih wajib diisi' });
+  }
+
+  if (await canUseNeon(db)) {
+    const studentsList = await dbGetStudents();
+    const current = studentsList.find(s => String(s.id) === String(id));
+    if (!current) {
+      return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
+    }
+    const updated = {
+      ...current,
+      name: name.trim(),
+      className: className.trim(),
+      nis: nis !== undefined ? String(nis).trim() : current.nis
+    };
+    await dbUpdateStudentAndVotes(updated, current.name, current.className);
+    return res.json({ success: true, student: updated, isServerless: false, message: 'Data pemilih berhasil diperbarui' });
   }
 
   const idx = db.students.findIndex(s => String(s.id) === String(id));
@@ -249,11 +327,22 @@ app.put('/api/students/:id', (req, res) => {
 
   saveData(db);
   res.json({ success: true, student: db.students[idx], isServerless: IS_VERCEL, message: 'Data pemilih berhasil diperbarui' });
-});
+}));
 
 // DELETE Student from DPT
-app.delete('/api/students/:id', (req, res) => {
+app.delete('/api/students/:id', asyncRoute(async (req, res) => {
   const { id } = req.params;
+
+  if (await canUseNeon(db)) {
+    const [studentsList, settings] = await Promise.all([dbGetStudents(), dbGetSettings(db.settings)]);
+    const target = studentsList.find(s => String(s.id) === String(id));
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
+    }
+    await dbDeleteStudent(id);
+    await dbSaveSettings({ ...settings, totalDpt: Math.max(0, studentsList.length - 1) });
+    return res.json({ success: true, deleted: target, isServerless: false, message: `Pemilih ${target.name} berhasil dihapus dari DPT` });
+  }
 
   const idx = db.students.findIndex(s => String(s.id) === String(id));
   if (idx === -1) {
@@ -265,10 +354,10 @@ app.delete('/api/students/:id', (req, res) => {
   saveData(db);
 
   res.json({ success: true, deleted, isServerless: IS_VERCEL, message: `Pemilih ${deleted.name} berhasil dihapus dari DPT` });
-});
+}));
 
 // POST Import DPT Students from Excel (.xlsx / .xls / .csv)
-app.post('/api/students/import', (req, res) => {
+app.post('/api/students/import', asyncRoute(async (req, res) => {
   const { students: incoming, mode = 'merge' } = req.body;
   if (!Array.isArray(incoming) || incoming.length === 0) {
     return res.status(400).json({ success: false, message: 'Data siswa dari file Excel kosong atau format kolom tidak sesuai' });
@@ -294,83 +383,170 @@ app.post('/api/students/import', (req, res) => {
   let addedCount = 0;
   let updatedCount = 0;
   let skippedCount = 0;
+  let finalStudents = [];
+  let votesList = db.votes || [];
+  const useDb = await canUseNeon(db);
 
-  if (mode === 'replace') {
-    db.students = normalizedRows.map((row, idx) => ({
-      id: `STD-${String(idx + 1).padStart(4, '0')}`,
-      name: row.name,
-      className: row.className,
-      nis: row.nis
-    }));
-    addedCount = db.students.length;
-  } else {
-    const existingMap = new Map();
-    (db.students || []).forEach((s) => {
-      const key = `${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`;
-      existingMap.set(key, s);
-    });
+  if (useDb) {
+    const [existingStudents, currentVotes, currentSettings] = await Promise.all([
+      dbGetStudents(),
+      dbGetVotes(),
+      dbGetSettings(db.settings)
+    ]);
+    votesList = currentVotes;
 
-    let nextIndex = parseInt(getNextStudentId(db.students).replace('STD-', ''), 10) || 1;
-    for (const row of normalizedRows) {
-      const key = `${row.name.toLowerCase()}__${row.className.toLowerCase()}`;
-      const existing = existingMap.get(key);
-      if (existing) {
-        if (row.nis && !existing.nis) {
-          existing.nis = row.nis;
-          updatedCount++;
+    if (mode === 'replace') {
+      finalStudents = normalizedRows.map((row, idx) => ({
+        id: `STD-${String(idx + 1).padStart(4, '0')}`,
+        name: row.name,
+        className: row.className,
+        nis: row.nis
+      }));
+      addedCount = finalStudents.length;
+      await dbReplaceAllStudents(finalStudents);
+    } else {
+      finalStudents = [...existingStudents];
+      const existingMap = new Map();
+      finalStudents.forEach((s) => {
+        const key = `${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`;
+        existingMap.set(key, s);
+      });
+
+      const changedRows = [];
+      let nextNum = parseInt(getNextStudentId(finalStudents).replace('STD-', ''), 10) || 1;
+      for (const row of normalizedRows) {
+        const key = `${row.name.toLowerCase()}__${row.className.toLowerCase()}`;
+        const existing = existingMap.get(key);
+        if (existing) {
+          if (row.nis && !existing.nis) {
+            existing.nis = row.nis;
+            changedRows.push(existing);
+            updatedCount++;
+          } else {
+            skippedCount++;
+          }
         } else {
-          skippedCount++;
+          const newStudent = {
+            id: `STD-${String(nextNum++).padStart(4, '0')}`,
+            name: row.name,
+            className: row.className,
+            nis: row.nis
+          };
+          finalStudents.push(newStudent);
+          existingMap.set(key, newStudent);
+          changedRows.push(newStudent);
+          addedCount++;
         }
-      } else {
-        const newStudent = {
-          id: `STD-${String(nextIndex++).padStart(4, '0')}`,
-          name: row.name,
-          className: row.className,
-          nis: row.nis
-        };
-        db.students.push(newStudent);
-        existingMap.set(key, newStudent);
-        addedCount++;
+      }
+      if (changedRows.length > 0) {
+        await dbUpsertStudentsBatch(changedRows);
       }
     }
+
+    await dbSaveSettings({ ...currentSettings, totalDpt: finalStudents.length });
+  } else {
+    if (mode === 'replace') {
+      db.students = normalizedRows.map((row, idx) => ({
+        id: `STD-${String(idx + 1).padStart(4, '0')}`,
+        name: row.name,
+        className: row.className,
+        nis: row.nis
+      }));
+      addedCount = db.students.length;
+    } else {
+      const existingMap = new Map();
+      (db.students || []).forEach((s) => {
+        const key = `${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`;
+        existingMap.set(key, s);
+      });
+
+      let nextIndex = parseInt(getNextStudentId(db.students).replace('STD-', ''), 10) || 1;
+      for (const row of normalizedRows) {
+        const key = `${row.name.toLowerCase()}__${row.className.toLowerCase()}`;
+        const existing = existingMap.get(key);
+        if (existing) {
+          if (row.nis && !existing.nis) {
+            existing.nis = row.nis;
+            updatedCount++;
+          } else {
+            skippedCount++;
+          }
+        } else {
+          const newStudent = {
+            id: `STD-${String(nextIndex++).padStart(4, '0')}`,
+            name: row.name,
+            className: row.className,
+            nis: row.nis
+          };
+          db.students.push(newStudent);
+          existingMap.set(key, newStudent);
+          addedCount++;
+        }
+      }
+    }
+
+    db.settings.totalDpt = db.students.length;
+    saveData(db);
+    finalStudents = db.students;
   }
 
-  db.settings.totalDpt = db.students.length;
-  saveData(db);
-
-  const votedKeySet = new Set((db.votes || []).map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`));
-  const enriched = db.students.map(s => ({
+  const votedKeySet = new Set(votesList.map(v => `${v.voterName.trim().toLowerCase()}__${v.voterClass.trim().toLowerCase()}`));
+  const enriched = finalStudents.map(s => ({
     ...s,
     hasVoted: votedKeySet.has(`${s.name.trim().toLowerCase()}__${s.className.trim().toLowerCase()}`)
   }));
 
   res.json({
     success: true,
-    isServerless: IS_VERCEL,
+    isServerless: useDb ? false : IS_VERCEL,
     addedCount,
     updatedCount,
     skippedCount,
-    totalDpt: db.students.length,
+    totalDpt: finalStudents.length,
     students: enriched,
     message: mode === 'replace'
       ? `Berhasil mengganti seluruh DPT dengan ${addedCount} siswa dari Excel.`
       : `Impor selesai: ${addedCount} siswa baru ditambahkan${updatedCount ? `, ${updatedCount} NIS diperbarui` : ''}${skippedCount ? `, ${skippedCount} duplikat dilewati` : ''}.`
   });
-});
+}));
 
 // POST Verify Admin PIN
-app.post('/api/admin/login', (req, res) => {
+app.post('/api/admin/login', asyncRoute(async (req, res) => {
   const { pin } = req.body;
-  if (String(pin || '').trim() === String(db.settings.adminPin || 'qulyani').trim()) {
-    res.json({ success: true, token: 'authenticated-skanisa-admin', isServerless: IS_VERCEL });
-  } else {
-    res.status(401).json({ success: false, message: 'PIN Admin tidak valid', isServerless: IS_VERCEL });
+  const useDb = await canUseNeon(db);
+  let activePin = db.settings.adminPin;
+  if (useDb) {
+    const settings = await dbGetSettings(db.settings);
+    activePin = settings.adminPin;
   }
-});
+  const serverlessFlag = useDb ? false : IS_VERCEL;
+  if (String(pin || '').trim() === String(activePin || 'qulyani').trim()) {
+    res.json({ success: true, token: 'authenticated-skanisa-admin', isServerless: serverlessFlag });
+  } else {
+    res.status(401).json({ success: false, message: 'PIN Admin tidak valid', isServerless: serverlessFlag });
+  }
+}));
 
 // POST Update Settings (e.g. quote, totalDpt, etc.)
-app.post('/api/settings', (req, res) => {
+app.post('/api/settings', asyncRoute(async (req, res) => {
   const { quote, totalDpt, electionTitle, votingOpen, singleVoteOnly, newPin, quoteDuration } = req.body;
+
+  if (await canUseNeon(db)) {
+    const nextSettings = await dbGetSettings(db.settings);
+    if (quote !== undefined) nextSettings.quote = quote;
+    if (quoteDuration !== undefined) nextSettings.quoteDuration = Math.max(1, parseInt(quoteDuration, 10) || 3);
+    if (totalDpt !== undefined) nextSettings.totalDpt = parseInt(totalDpt, 10) || nextSettings.totalDpt;
+    if (electionTitle !== undefined) nextSettings.electionTitle = electionTitle;
+    if (votingOpen !== undefined) nextSettings.votingOpen = Boolean(votingOpen);
+    if (singleVoteOnly !== undefined) nextSettings.singleVoteOnly = Boolean(singleVoteOnly);
+    if (newPin && String(newPin).trim().length >= 1) {
+      nextSettings.adminPin = String(newPin).trim();
+    }
+    await dbSaveSettings(nextSettings);
+    const { adminPin, ...safeSettings } = nextSettings;
+    return res.json({ success: true, settings: safeSettings, isServerless: false, message: 'Pengaturan berhasil disimpan' });
+  }
+
   if (quote !== undefined) db.settings.quote = quote;
   if (quoteDuration !== undefined) db.settings.quoteDuration = Math.max(1, parseInt(quoteDuration, 10) || 3);
   if (totalDpt !== undefined) db.settings.totalDpt = parseInt(totalDpt, 10) || db.settings.totalDpt;
@@ -384,18 +560,47 @@ app.post('/api/settings', (req, res) => {
   saveData(db);
   const { adminPin, ...safeSettings } = db.settings;
   res.json({ success: true, settings: safeSettings, isServerless: IS_VERCEL, message: 'Pengaturan berhasil disimpan' });
-});
+}));
 
 // Shared helper to register CRUD endpoints for OSIS and MPK candidate lists
 function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
-  app.get(basePath, (req, res) => {
-    res.json({ success: true, candidates: db[listKey] || [], isServerless: IS_VERCEL });
-  });
+  const role = listKey === 'mpkCandidates' ? 'mpk' : 'osis';
 
-  app.post(basePath, (req, res) => {
+  app.get(basePath, asyncRoute(async (req, res) => {
+    if (await canUseNeon(db)) {
+      const list = await dbGetCandidates(role);
+      return res.json({ success: true, candidates: list, isServerless: false });
+    }
+    res.json({ success: true, candidates: db[listKey] || [], isServerless: IS_VERCEL });
+  }));
+
+  app.post(basePath, asyncRoute(async (req, res) => {
     const { name, className, motto, vision, mission, photo, color } = req.body;
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: `Nama ${roleLabel} wajib diisi` });
+    }
+
+    if (await canUseNeon(db)) {
+      const list = await dbGetCandidates(role);
+      const nextId = list.length > 0 ? Math.max(...list.map(c => c.id)) + 1 : 1;
+      const formattedNum = String(list.length + 1).padStart(2, '0');
+      const newCandidate = {
+        id: nextId,
+        number: formattedNum,
+        name: name.trim(),
+        className: className ? className.trim() : 'XI SMKN 1 Magelang',
+        motto: motto ? motto.trim() : 'Maju Bersama SKANISA',
+        vision: vision ? vision.trim() : `Mewujudkan ${roleLabel.includes('MPK') ? 'MPK' : 'OSIS'} SMKN 1 Magelang yang berprestasi dan berkarakter.`,
+        mission: Array.isArray(mission) && mission.length > 0 ? mission : [
+          'Meningkatkan kegiatan kesiswaan yang positif dan kreatif.',
+          'Menjalin komunikasi yang harmonis antarsiswa dan sekolah.'
+        ],
+        photo: photo || defaultPhotos[(nextId - 1) % defaultPhotos.length],
+        color: color || '#f59e0b'
+      };
+      await dbUpsertCandidate(role, newCandidate);
+      const nextList = [...list, newCandidate];
+      return res.json({ success: true, candidate: newCandidate, candidates: nextList, isServerless: false, message: `${roleLabel} berhasil ditambahkan` });
     }
 
     const list = db[listKey] || (db[listKey] = []);
@@ -420,17 +625,36 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
     list.push(newCandidate);
     saveData(db);
     res.json({ success: true, candidate: newCandidate, candidates: list, isServerless: IS_VERCEL, message: `${roleLabel} berhasil ditambahkan` });
-  });
+  }));
 
-  app.post(`${basePath}/:id`, (req, res) => {
+  app.post(`${basePath}/:id`, asyncRoute(async (req, res) => {
     const id = parseInt(req.params.id, 10);
+    const { name, className, motto, vision, mission, photo, color, number } = req.body;
+
+    if (await canUseNeon(db)) {
+      const list = await dbGetCandidates(role);
+      const candidate = list.find(c => c.id === id);
+      if (!candidate) {
+        return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
+      }
+      if (name) candidate.name = name.trim();
+      if (number) candidate.number = String(number).padStart(2, '0');
+      if (className) candidate.className = className.trim();
+      if (motto !== undefined) candidate.motto = motto.trim();
+      if (vision !== undefined) candidate.vision = vision.trim();
+      if (Array.isArray(mission)) candidate.mission = mission;
+      if (photo) candidate.photo = photo;
+      if (color) candidate.color = color;
+      await dbUpsertCandidate(role, candidate);
+      return res.json({ success: true, candidate, candidates: list, isServerless: false, message: 'Data calon berhasil diperbarui' });
+    }
+
     const list = db[listKey] || [];
     const candidate = list.find(c => c.id === id);
     if (!candidate) {
       return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
     }
 
-    const { name, className, motto, vision, mission, photo, color, number } = req.body;
     if (name) candidate.name = name.trim();
     if (number) candidate.number = String(number).padStart(2, '0');
     if (className) candidate.className = className.trim();
@@ -442,10 +666,29 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
 
     saveData(db);
     res.json({ success: true, candidate, candidates: list, isServerless: IS_VERCEL, message: 'Data calon berhasil diperbarui' });
-  });
+  }));
 
-  app.delete(`${basePath}/:id`, (req, res) => {
+  app.delete(`${basePath}/:id`, asyncRoute(async (req, res) => {
     const id = parseInt(req.params.id, 10);
+
+    if (await canUseNeon(db)) {
+      const list = await dbGetCandidates(role);
+      const index = list.findIndex(c => c.id === id);
+      if (index === -1) {
+        return res.status(404).json({ success: false, message: 'Kandidat tidak ditemukan' });
+      }
+      if (list.length <= 1) {
+        return res.status(400).json({ success: false, message: `Minimal harus ada 1 ${roleLabel.toLowerCase()}` });
+      }
+      const deleted = list.splice(index, 1)[0];
+      list.forEach((c, idx) => {
+        c.number = String(idx + 1).padStart(2, '0');
+      });
+      await dbDeleteCandidate(role, id);
+      await dbUpsertCandidatesForRole(role, list);
+      return res.json({ success: true, candidates: list, isServerless: false, message: `${roleLabel} nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
+    }
+
     const list = db[listKey] || [];
     const index = list.findIndex(c => c.id === id);
     if (index === -1) {
@@ -463,7 +706,7 @@ function registerCandidateRoutes(basePath, listKey, roleLabel, defaultPhotos) {
 
     saveData(db);
     res.json({ success: true, candidates: list, isServerless: IS_VERCEL, message: `${roleLabel} nomor urut ${deleted.number} (${deleted.name}) berhasil dihapus` });
-  });
+  }));
 }
 
 registerCandidateRoutes('/api/candidates', 'candidates', 'Calon Ketua OSIS', [
@@ -487,12 +730,12 @@ app.post('/api/upload-photo', upload.single('photo'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: 'Tidak ada file yang diunggah' });
   }
-  if (IS_VERCEL && req.file.buffer) {
+  if ((IS_VERCEL || isNeonActive()) && req.file.buffer) {
     try {
       const { default: sharp } = await import('sharp');
       const resized = await sharp(req.file.buffer)
         .resize(1200, 1500, { fit: 'inside', kernel: 'lanczos3', withoutEnlargement: false })
-        .webp({ quality: 90 })
+        .webp({ quality: 86 })
         .toBuffer();
       const dataUrl = `data:image/webp;base64,${resized.toString('base64')}`;
       return res.json({ success: true, fileUrl: dataUrl });
@@ -526,42 +769,92 @@ function buildCandidateStats(list, votes, idField) {
 }
 
 // GET Live Stats
-app.get('/api/stats', (req, res) => {
-  const totalVotes = db.votes.length;
-  const totalDpt = db.settings.totalDpt || 1927;
+app.get('/api/stats', asyncRoute(async (req, res) => {
+  const useDb = await canUseNeon(db);
+  let activeSettings = db.settings;
+  let activeOsis = db.candidates;
+  let activeMpk = db.mpkCandidates;
+  let activeVotes = db.votes;
+
+  if (useDb) {
+    const [dbSettings, dbCands, dbVotes] = await Promise.all([
+      dbGetSettings(db.settings),
+      dbGetCandidates(null),
+      dbGetVotes()
+    ]);
+    activeSettings = dbSettings;
+    activeOsis = dbCands.osis;
+    activeMpk = dbCands.mpk;
+    activeVotes = dbVotes;
+  }
+
+  const totalVotes = activeVotes.length;
+  const totalDpt = activeSettings.totalDpt || 1927;
   const totalAbstain = Math.max(0, totalDpt - totalVotes);
   const turnoutPercentage = totalDpt > 0 ? ((totalVotes / totalDpt) * 100).toFixed(1) : 0;
 
-  const candidateStats = buildCandidateStats(db.candidates, db.votes, 'candidateId');
-  const mpkCandidateStats = buildCandidateStats(db.mpkCandidates, db.votes, 'mpkCandidateId');
+  const candidateStats = buildCandidateStats(activeOsis, activeVotes, 'candidateId');
+  const mpkCandidateStats = buildCandidateStats(activeMpk, activeVotes, 'mpkCandidateId');
 
   res.json({
     success: true,
-    isServerless: IS_VERCEL,
+    isServerless: useDb ? false : IS_VERCEL,
     totalDpt,
     totalVotes,
     totalAbstain,
     turnoutPercentage: parseFloat(turnoutPercentage),
-    votingOpen: db.settings.votingOpen,
+    votingOpen: activeSettings.votingOpen,
     candidateStats,
     mpkCandidateStats,
-    lastVote: db.votes.length > 0 ? db.votes[db.votes.length - 1] : null
+    lastVote: activeVotes.length > 0 ? activeVotes[activeVotes.length - 1] : null
   });
-});
+}));
 
 // GET All Votes (for Admin and Export)
-app.get('/api/votes', (req, res) => {
+app.get('/api/votes', asyncRoute(async (req, res) => {
+  if (await canUseNeon(db)) {
+    const votesList = await dbGetVotes();
+    return res.json({
+      success: true,
+      isServerless: false,
+      total: votesList.length,
+      votes: votesList
+    });
+  }
   res.json({
     success: true,
     isServerless: IS_VERCEL,
     total: db.votes.length,
     votes: db.votes
   });
-});
+}));
 
 // POST Register a Vote
-app.post('/api/vote', (req, res) => {
-  if (!db.settings.votingOpen) {
+app.post('/api/vote', asyncRoute(async (req, res) => {
+  const useDb = await canUseNeon(db);
+  let activeSettings = db.settings;
+  let activeStudents = db.students || [];
+  let activeVotes = db.votes || [];
+  let activeOsis = db.candidates || [];
+  let activeMpk = db.mpkCandidates || [];
+
+  if (useDb) {
+    const [dbSettings, dbCands, dbStuds, dbVotes] = await Promise.all([
+      dbGetSettings(db.settings),
+      dbGetCandidates(null),
+      dbGetStudents(),
+      dbGetVotes()
+    ]);
+    activeSettings = dbSettings;
+    activeOsis = dbCands.osis;
+    activeMpk = dbCands.mpk;
+    activeStudents = dbStuds;
+    activeVotes = dbVotes;
+  }
+
+  const serverlessFallback = !useDb && IS_VERCEL;
+
+  if (!activeSettings.votingOpen) {
     return res.status(403).json({ success: false, message: 'Sesi pemilihan sedang ditutup oleh panitia' });
   }
 
@@ -579,11 +872,11 @@ app.post('/api/vote', (req, res) => {
   const normClass = trimmedClass.toLowerCase();
 
   // 1. Validasi: Wajib terdaftar di DPT resmi (tidak bisa memilih jika tidak terdaftar)
-  let matchedStudent = (db.students || []).find(s =>
+  let matchedStudent = activeStudents.find(s =>
     s.name.trim().toLowerCase() === normName &&
     s.className.trim().toLowerCase() === normClass
   );
-  if (!matchedStudent && IS_VERCEL && req.body.studentSnapshot && String(req.body.studentSnapshot.id || '').startsWith('STD-')) {
+  if (!matchedStudent && serverlessFallback && req.body.studentSnapshot && String(req.body.studentSnapshot.id || '').startsWith('STD-')) {
     const snapName = String(req.body.studentSnapshot.name || '').trim();
     const snapClass = String(req.body.studentSnapshot.className || '').trim();
     if (snapName.toLowerCase() === normName && snapClass.toLowerCase() === normClass) {
@@ -603,8 +896,8 @@ app.post('/api/vote', (req, res) => {
   }
 
   // 2. Validasi Default: Tiap pemilih HANYA BISA SEKALI MEMILIH (singleVoteOnly !== false)
-  if (db.settings.singleVoteOnly !== false) {
-    const alreadyVoted = (db.votes || []).some(v =>
+  if (activeSettings.singleVoteOnly !== false) {
+    const alreadyVoted = activeVotes.some(v =>
       v.voterName.trim().toLowerCase() === normName &&
       v.voterClass.trim().toLowerCase() === normClass
     );
@@ -618,8 +911,8 @@ app.post('/api/vote', (req, res) => {
   }
 
   const cid = parseInt(candidateId, 10);
-  let candidate = db.candidates.find(c => c.id === cid);
-  if (!candidate && IS_VERCEL && candidateSnapshot && parseInt(candidateSnapshot.id, 10) === cid && candidateSnapshot.name) {
+  let candidate = activeOsis.find(c => c.id === cid);
+  if (!candidate && serverlessFallback && candidateSnapshot && parseInt(candidateSnapshot.id, 10) === cid && candidateSnapshot.name) {
     candidate = {
       id: cid,
       number: candidateSnapshot.number || String(cid).padStart(2, '0'),
@@ -634,8 +927,8 @@ app.post('/api/vote', (req, res) => {
   let mpkCandidate = null;
   if (mpkCandidateId !== undefined && mpkCandidateId !== null) {
     const mpkCid = parseInt(mpkCandidateId, 10);
-    mpkCandidate = (db.mpkCandidates || []).find(c => c.id === mpkCid);
-    if (!mpkCandidate && IS_VERCEL && mpkCandidateSnapshot && parseInt(mpkCandidateSnapshot.id, 10) === mpkCid && mpkCandidateSnapshot.name) {
+    mpkCandidate = activeMpk.find(c => c.id === mpkCid);
+    if (!mpkCandidate && serverlessFallback && mpkCandidateSnapshot && parseInt(mpkCandidateSnapshot.id, 10) === mpkCid && mpkCandidateSnapshot.name) {
       mpkCandidate = {
         id: mpkCid,
         number: mpkCandidateSnapshot.number || String(mpkCid).padStart(2, '0'),
@@ -646,7 +939,7 @@ app.post('/api/vote', (req, res) => {
     if (!mpkCandidate) {
       return res.status(400).json({ success: false, message: 'Kandidat Ketua MPK yang dipilih tidak valid' });
     }
-  } else if ((db.mpkCandidates || []).length > 0) {
+  } else if (activeMpk.length > 0) {
     return res.status(400).json({ success: false, message: 'Silakan pilih Calon Ketua MPK terlebih dahulu' });
   }
 
@@ -668,22 +961,35 @@ app.post('/api/vote', (req, res) => {
     } : {})
   };
 
-  db.votes.push(newVote);
-  saveData(db);
+  if (useDb) {
+    await dbInsertVote(newVote);
+  } else {
+    db.votes.push(newVote);
+    saveData(db);
+  }
 
   res.json({
     success: true,
-    isServerless: IS_VERCEL,
+    isServerless: serverlessFallback,
     message: 'Suara Anda berhasil dicatat secara sah!',
-    quote: db.settings.quote,
+    quote: activeSettings.quote,
     voteId: newVote.id,
     vote: newVote
   });
-});
+}));
 
 // POST Reset Votes (Requires Admin PIN)
-app.post('/api/reset-votes', (req, res) => {
+app.post('/api/reset-votes', asyncRoute(async (req, res) => {
   const { pin } = req.body;
+  if (await canUseNeon(db)) {
+    const settings = await dbGetSettings(db.settings);
+    if (String(pin || '').trim() !== String(settings.adminPin || 'qulyani').trim()) {
+      return res.status(401).json({ success: false, message: 'PIN Admin salah, reset dibatalkan' });
+    }
+    await dbClearAllVotes();
+    return res.json({ success: true, isServerless: false, message: 'Seluruh data suara berhasil direset' });
+  }
+
   if (pin !== db.settings.adminPin) {
     return res.status(401).json({ success: false, message: 'PIN Admin salah, reset dibatalkan' });
   }
@@ -691,11 +997,28 @@ app.post('/api/reset-votes', (req, res) => {
   db.votes = [];
   saveData(db);
   res.json({ success: true, isServerless: IS_VERCEL, message: 'Seluruh data suara berhasil direset' });
-});
+}));
 
 // POST Reset Vote for Single Student (Allow individual student to vote again)
-app.post('/api/students/:id/reset-vote', (req, res) => {
+app.post('/api/students/:id/reset-vote', asyncRoute(async (req, res) => {
   const { id } = req.params;
+
+  if (await canUseNeon(db)) {
+    const studentsList = await dbGetStudents();
+    const student = studentsList.find(s => String(s.id) === String(id));
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Data pemilih tidak ditemukan' });
+    }
+    const deleted = await dbDeleteStudentVotes(student);
+    return res.json({
+      success: true,
+      isServerless: false,
+      deletedCount: deleted,
+      message: deleted > 0
+        ? `Hak suara siswa "${student.name}" (${student.className}) berhasil direset. Siswa ini sekarang dapat memilih kembali.`
+        : `Siswa "${student.name}" belum tercatat memilih.`
+    });
+  }
 
   const student = (db.students || []).find(s => String(s.id) === String(id));
   if (!student) {
@@ -725,10 +1048,10 @@ app.post('/api/students/:id/reset-vote', (req, res) => {
       ? `Hak suara siswa "${student.name}" (${student.className}) berhasil direset. Siswa ini sekarang dapat memilih kembali.`
       : `Siswa "${student.name}" belum tercatat memilih.`
   });
-});
+}));
 
 // POST Add Sample Data (for demonstration / testing)
-app.post('/api/seed-sample-votes', (req, res) => {
+app.post('/api/seed-sample-votes', asyncRoute(async (req, res) => {
   const sampleClasses = [
     'X RPL 1', 'X RPL 2', 'XI RPL 1', 'XI RPL 2', 'XII RPL 1',
     'X TKJ 1', 'X TKJ 2', 'XI TKJ 1', 'XI TKJ 2', 'XII TKJ 1',
@@ -740,6 +1063,35 @@ app.post('/api/seed-sample-votes', (req, res) => {
     'Indah Permatasari', 'Joko Nugroho', 'Kartika Sari', 'Lukman Hakim',
     'Mita Anggraini', 'Naufal Izzudin', 'Oki Setiawan', 'Putri Mayangsari'
   ];
+
+  if (await canUseNeon(db)) {
+    const cands = await dbGetCandidates(null);
+    const osisList = cands.osis;
+    const mpkList = cands.mpk || [];
+    const batch = sampleNames.map((name, i) => {
+      const candidate = osisList[i % osisList.length];
+      const mpkCandidate = mpkList.length > 0 ? mpkList[i % mpkList.length] : null;
+      return {
+        id: `SKN-SAMPLE-${Date.now()}-${i}`,
+        timestamp: new Date(Date.now() - (sampleNames.length - i) * 60000).toISOString(),
+        voterName: name,
+        voterClass: sampleClasses[i % sampleClasses.length],
+        candidateId: candidate.id,
+        candidateNumber: candidate.number,
+        candidateName: candidate.name,
+        candidateClass: candidate.className,
+        ...(mpkCandidate ? {
+          mpkCandidateId: mpkCandidate.id,
+          mpkCandidateNumber: mpkCandidate.number,
+          mpkCandidateName: mpkCandidate.name,
+          mpkCandidateClass: mpkCandidate.className
+        } : {})
+      };
+    });
+    await dbInsertVotesBatch(batch);
+    const allVotes = await dbGetVotes();
+    return res.json({ success: true, isServerless: false, votes: allVotes, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
+  }
 
   sampleNames.forEach((name, i) => {
     const candidate = db.candidates[i % db.candidates.length];
@@ -765,11 +1117,11 @@ app.post('/api/seed-sample-votes', (req, res) => {
 
   saveData(db);
   res.json({ success: true, isServerless: IS_VERCEL, votes: db.votes, message: `${sampleNames.length} sampel suara berhasil ditambahkan` });
-});
+}));
 
-function verifyExportPin(req, res) {
+function verifyExportPin(req, res, activeSettings = db.settings) {
   const providedPin = String(req.body?.pin ?? req.query?.pin ?? '').trim();
-  const expectedPin = String(db.settings.adminPin || 'qulyani').trim();
+  const expectedPin = String(activeSettings.adminPin || 'qulyani').trim();
   if (!providedPin || providedPin !== expectedPin) {
     res.status(401).json({
       success: false,
@@ -781,9 +1133,10 @@ function verifyExportPin(req, res) {
 }
 
 async function handleExportExcel(req, res) {
-  if (!verifyExportPin(req, res)) return;
+  const activeDb = (await canUseNeon(db)) ? await dbLoadFullState(db) : db;
+  if (!verifyExportPin(req, res, activeDb.settings)) return;
   try {
-    const buffer = generateExcelBuffer(db.votes, db);
+    const buffer = generateExcelBuffer(activeDb.votes, activeDb);
     const filename = `Laporan_Hasil_Pemilih_SiVoska_SMKN1Magelang_${new Date().toISOString().slice(0, 10)}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -795,9 +1148,10 @@ async function handleExportExcel(req, res) {
 }
 
 async function handleExportWord(req, res) {
-  if (!verifyExportPin(req, res)) return;
+  const activeDb = (await canUseNeon(db)) ? await dbLoadFullState(db) : db;
+  if (!verifyExportPin(req, res, activeDb.settings)) return;
   try {
-    const buffer = await generateWordBuffer(db.votes, db);
+    const buffer = await generateWordBuffer(activeDb.votes, activeDb);
     const filename = `Berita_Acara_Hasil_Pemilos_SMKN1Magelang_${new Date().toISOString().slice(0, 10)}.docx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -809,10 +1163,10 @@ async function handleExportWord(req, res) {
 }
 
 // Protected Export Excel & Word (Requires Admin Password / PIN)
-app.get('/api/export/excel', handleExportExcel);
-app.post('/api/export/excel', handleExportExcel);
-app.get('/api/export/word', handleExportWord);
-app.post('/api/export/word', handleExportWord);
+app.get('/api/export/excel', asyncRoute(handleExportExcel));
+app.post('/api/export/excel', asyncRoute(handleExportExcel));
+app.get('/api/export/word', asyncRoute(handleExportWord));
+app.post('/api/export/word', asyncRoute(handleExportWord));
 
 app.use((err, req, res, next) => {
   console.error('API Error:', err);
